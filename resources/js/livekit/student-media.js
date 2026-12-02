@@ -45,6 +45,11 @@ export function createStudentMediaController() {
     let cameraTrack = null;
     let screenStream = null;
     let screenTrack = null;
+    let aiSamplingTimer = null;
+    let aiSamplingInProgress = false;
+    let aiRetryAt = 0;
+    let aiStreamId = null;
+    let pageHideHandler = null;
 
     const getEl = (id) => (id ? document.getElementById(id) : null);
 
@@ -176,6 +181,83 @@ export function createStudentMediaController() {
         }
     };
 
+    const stopAiSampling = () => {
+        if (aiSamplingTimer !== null) {
+            window.clearInterval(aiSamplingTimer);
+            aiSamplingTimer = null;
+        }
+        aiSamplingInProgress = false;
+        aiRetryAt = 0;
+        aiStreamId = null;
+    };
+
+    const sendAiSample = async () => {
+        const videoEl = getEl(config?.videoElId);
+        if (
+            !config?.aiEnabled ||
+            !config?.aiFrameUrl ||
+            !videoEl?.videoWidth ||
+            !videoEl?.videoHeight ||
+            aiSamplingInProgress ||
+            Date.now() < aiRetryAt
+        ) {
+            return;
+        }
+
+        aiSamplingInProgress = true;
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.width = videoEl.videoWidth;
+            canvas.height = videoEl.videoHeight;
+            canvas.getContext('2d').drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+            const frame = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+            if (!frame) {
+                throw new Error('Browser gagal menyiapkan sampel frame kamera.');
+            }
+
+            const body = new FormData();
+            body.append('frame', frame, 'sample.jpg');
+            body.append('stream_id', aiStreamId);
+            body.append('timestamp_ms', String(Math.round(performance.now())));
+            await window.axios.post(config.aiFrameUrl, body);
+        } catch (error) {
+            if (error?.response?.status === 429) {
+                const retryAfterSeconds = Number(error.response.headers?.['retry-after'] || 30);
+                aiRetryAt = Date.now() + (
+                    Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+                        ? retryAfterSeconds * 1000
+                        : 30_000
+                );
+                setHint(
+                    error.response.data?.message || 'Kapasitas AI sedang penuh. Frame akan dicoba kembali otomatis.'
+                );
+                return;
+            }
+
+            stopAiSampling();
+            setHint(
+                `Sampel AI tidak dapat diproses; kamera tetap berjalan. ${error?.response?.data?.message || error?.message || 'Periksa koneksi layanan AI.'}`,
+                true
+            );
+            console.error('ExamVision AI frame request failed:', error);
+        } finally {
+            aiSamplingInProgress = false;
+        }
+    };
+
+    const startAiSampling = () => {
+        stopAiSampling();
+        if (!config?.aiEnabled || !config?.aiFrameUrl) return;
+
+        aiStreamId = globalThis.crypto?.randomUUID
+            ? globalThis.crypto.randomUUID()
+            : `stream-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const interval = Math.max(1, Number(config.aiSampleIntervalSeconds || 5)) * 1000;
+        sendAiSample();
+        aiSamplingTimer = window.setInterval(sendAiSample, interval);
+    };
+
     const ensureLivekitConnected = async () => {
         if (!config?.livekitEnabled || !config?.tokenUrl || !config?.examId) {
             return null;
@@ -246,6 +328,7 @@ export function createStudentMediaController() {
                 videoEl.playsInline = true;
                 await videoEl.play().catch(() => {});
             }
+            startAiSampling();
 
             const rawTrack = cameraStream.getVideoTracks()[0];
             rawTrack.addEventListener('ended', () => {
@@ -311,6 +394,7 @@ export function createStudentMediaController() {
     };
 
     const stopCamera = async () => {
+        stopAiSampling();
         setCameraConsent(false);
         if (room && cameraTrack) {
             try {
@@ -442,6 +526,7 @@ export function createStudentMediaController() {
     };
 
     const cleanup = () => {
+        stopAiSampling();
         cameraStream?.getTracks().forEach((t) => t.stop());
         screenStream?.getTracks().forEach((t) => t.stop());
         cameraStream = null;
@@ -452,11 +537,55 @@ export function createStudentMediaController() {
         }
     };
 
+    const notifyOfflineOnPageHide = () => {
+        if (!config?.heartbeatUrl) {
+            return;
+        }
+
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+        if (!csrfToken) {
+            console.error('Cannot report the exam session as offline: CSRF token is unavailable.');
+            return;
+        }
+
+        const payload = new URLSearchParams({
+            _token: csrfToken,
+            connection_status: 'offline',
+            camera_status: 'not_requested',
+            screen_share_status: 'stopped',
+        });
+
+        if (typeof navigator.sendBeacon === 'function' && navigator.sendBeacon(config.heartbeatUrl, payload)) {
+            return;
+        }
+
+        void window.fetch(config.heartbeatUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                'X-CSRF-TOKEN': csrfToken,
+            },
+            body: payload.toString(),
+            keepalive: true,
+        }).catch((error) => {
+            console.error('Failed to report the exam session as offline.', error);
+        });
+    };
+
     const init = (options) => {
         cleanup();
+        if (pageHideHandler) {
+            window.removeEventListener('pagehide', pageHideHandler);
+        }
         config = options;
         syncButtons();
-        window.addEventListener('pagehide', cleanup, { once: true });
+        pageHideHandler = () => {
+            notifyOfflineOnPageHide();
+            cleanup();
+        };
+        window.addEventListener('pagehide', pageHideHandler, { once: true });
 
         if (Boolean(options?.autoStartIfReady) || hasCameraConsent()) {
             startCamera();

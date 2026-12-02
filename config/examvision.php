@@ -6,7 +6,7 @@ return [
     'demo_mode' => (bool) env('EXAMVISION_DEMO_MODE', true),
 
     'exam' => [
-        'max_students_per_room' => (int) env('EXAMVISION_MAX_STUDENTS_PER_ROOM', 50),
+        'max_students_per_room' => (int) env('EXAMVISION_MAX_STUDENTS_PER_ROOM', 2),
         'autosave_debounce_ms' => (int) env('EXAMVISION_AUTOSAVE_DEBOUNCE_MS', 400),
         'monitoring_poll_seconds' => (int) env('EXAMVISION_MONITORING_POLL_SECONDS', 5),
         'offline_threshold_seconds' => (int) env('EXAMVISION_OFFLINE_THRESHOLD_SECONDS', 45),
@@ -26,14 +26,27 @@ return [
         'url' => env('AI_SERVICE_URL', 'http://127.0.0.1:8001'),
         'shared_secret' => env('AI_SERVICE_SHARED_SECRET'),
         'sample_interval_seconds' => (int) env('AI_SAMPLE_INTERVAL_SECONDS', 5),
-        'model_labels' => [
-            'Angry',
-            'Disgust',
-            'Fear',
-            'Happy',
-            'Sad',
-            'Surprise',
-            'Neutral',
+        'default_model_key' => env('AI_DEFAULT_MODEL_KEY', 'vggface-fer2013'),
+        'models' => [
+            'vggface-fer2013' => [
+                'name' => 'VGG-Face FER2013',
+                'dataset' => 'FER2013',
+                'available' => true,
+            ],
+            'vggface-rafdb' => [
+                'name' => 'VGG-Face RAF-DB',
+                'dataset' => 'RAF-DB',
+                'available' => false,
+            ],
+        ],
+        'class_names' => [
+            'angry',
+            'disgust',
+            'fear',
+            'happy',
+            'neutral',
+            'sad',
+            'surprise',
         ],
     ],
 

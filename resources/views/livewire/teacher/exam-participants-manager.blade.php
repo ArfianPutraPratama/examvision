@@ -2,7 +2,7 @@
     <!-- Pemilih Ujian -->
     <div class="ev-card flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <h2 class="text-base font-bold text-slate-900">
                     {{ $exam ? $exam->title : 'Belum Ada Ujian' }}
                 </h2>
@@ -20,11 +20,11 @@
             @endif
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             @if ($exams->isNotEmpty())
                 <select wire:model.live="examId"
                         aria-label="Pilih Ujian"
-                        class="ev-input-sm font-semibold text-slate-700">
+                        class="ev-input-sm w-full min-w-0 font-semibold text-slate-700 sm:w-auto sm:max-w-md">
                     @foreach ($exams as $item)
                         <option value="{{ $item->id }}">
                             {{ $item->code }} — {{ \Illuminate\Support\Str::limit($item->title, 40) }}
@@ -34,7 +34,7 @@
             @endif
 
             @if ($exam)
-                <a href="{{ route('teacher.monitoring', ['exam' => $exam->id]) }}" class="ev-btn-primary">
+                <a href="{{ route('teacher.monitoring', ['exam' => $exam->id]) }}" class="ev-btn-primary w-full sm:w-auto">
                     Buka Grid Monitoring
                 </a>
             @endif

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Student;
 
+use App\Events\ExamAttemptMonitoringUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Student\SaveAnswerRequest;
 use App\Models\Exam;
@@ -19,8 +20,10 @@ class StudentExamController extends Controller
     public function index(Request $request): View
     {
         $student = $request->user();
+        $activeExamCode = $request->session()->get('active_exam_code');
 
         $assignedExams = $student->assignedExamsQuery()
+            ->when($activeExamCode, fn ($query) => $query->where('code', $activeExamCode))
             ->with(['teacher', 'questions'])
             ->withCount('questions')
             ->orderBy('starts_at')
@@ -56,7 +59,7 @@ class StudentExamController extends Controller
             'completedExams' => $completedExams,
             'upcomingCount' => $upcomingCount,
             'attemptsByExam' => $attemptsByExam,
-            'highlightedExamCode' => $request->session()->get('active_exam_code'),
+            'highlightedExamCode' => $activeExamCode,
         ]);
     }
 
@@ -84,6 +87,7 @@ class StudentExamController extends Controller
         $this->authorize('startAttempt', $exam);
 
         $attempt = $attemptService->startOrResume($exam, $request->user());
+        event(new ExamAttemptMonitoringUpdated($attempt));
 
         return redirect()->route('student.attempts.show', $attempt);
     }
@@ -118,6 +122,8 @@ class StudentExamController extends Controller
                 'message' => $e->getMessage(),
             ], 422);
         }
+
+        event(new ExamAttemptMonitoringUpdated($attempt->fresh()));
 
         return response()->json([
             'status' => 'saved',
@@ -168,6 +174,8 @@ class StudentExamController extends Controller
             ]);
         }
 
+        event(new ExamAttemptMonitoringUpdated($updated));
+
         return response()->json([
             'status' => $updated->status,
             'remaining_seconds' => $updated->remainingSeconds(),
@@ -183,7 +191,8 @@ class StudentExamController extends Controller
     ): RedirectResponse {
         $this->authorize('submit', $attempt);
 
-        $attemptService->finalize($attempt, ExamAttempt::STATUS_SUBMITTED);
+        $updated = $attemptService->finalize($attempt, ExamAttempt::STATUS_SUBMITTED);
+        event(new ExamAttemptMonitoringUpdated($updated));
 
         return redirect()
             ->route('student.attempts.show', $attempt)

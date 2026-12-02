@@ -24,8 +24,9 @@
 - Verifikasi tampilan ujian siswa tetap nyaman untuk membaca soal tanpa gangguan visual.
 - Simulasi offline/putus koneksi di DevTools browser memastikan banner status `Terputus` / `Kembali Online` tampil tanpa menghapus jawaban tersimpan.
 
-## 3. Pengujian Bertahap untuk Tahap 3 & Tahap 4 (Belum Dieksekusi di Tahap 1)
+## 3. Pengujian Bertahap Streaming dan AI
 
-- **Uji Beban Video (Tahap 3):** 2 -> 5 -> 10 -> 25 -> 50 peserta menggunakan instance LiveKit nyata dan pengukuran CPU/RAM browser guru serta bandwidth LAN/Wi-Fi.
-- **Uji Beban AI Inference (Tahap 4):** 1 -> 2 -> 5 -> 10 stream kamera dengan pengukuran latency per frame, throughput worker, dan suhu/penggunaan CPU/GPU.
-- *Catatan:* Sistem **tidak boleh** diklaim siap untuk 50 peserta penuh sebelum pengujian bertahap Tahap 3 dan Tahap 4 di atas dilaksanakan.
+- **Uji dua komputer terlebih dahulu:** satu siswa dan satu guru, instance LiveKit nyata, ukur koneksi, video, screen share atas izin, CPU/RAM, dan bandwidth.
+- **Uji AI:** satu kamera dahulu lalu dua, ukur latency per frame, throughput, dan CPU/GPU. Jalankan `pytest ai-service/tests`.
+- Naikkan jumlah perangkat secara bertahap hanya setelah hasil sebelumnya memenuhi ambang operasional yang ditetapkan.
+- *Catatan:* Sistem **belum** dinyatakan siap untuk 50 peserta karena load test belum dilakukan.

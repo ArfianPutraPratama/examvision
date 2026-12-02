@@ -3,103 +3,36 @@
 @endphp
 
 <x-layouts::app title="Masuk">
-    <div class="ev-bg-dots min-h-screen flex items-center justify-center px-4 py-8 sm:px-6 lg:py-12">
-        <div class="w-full max-w-[1040px] rounded-[24px] border border-slate-200/90 bg-white p-2.5 shadow-[0_20px_50px_-18px_rgba(15,27,61,0.16)] sm:p-3">
-            <div class="grid grid-cols-1 lg:grid-cols-12">
-                <!-- Panel Kiri: Showcase Editorial (Inset Card) -->
-                <div class="relative flex flex-col justify-between overflow-hidden rounded-[18px] bg-gradient-to-br from-[#0f1b3d] via-[#15285c] to-[#1e3a8a] p-7 text-white sm:p-8 lg:col-span-6">
-                    <!-- Aksen Cahaya Geometris Halus -->
-                    <div class="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-blue-400/15 blur-3xl"></div>
-                    <div class="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-sky-400/10 blur-3xl"></div>
-
-                    <!-- Header Brand -->
-                    <div class="relative z-10 flex items-center justify-between gap-3">
+    <div class="flex min-h-screen items-start justify-center bg-[#f6f7f9] px-4 py-8 sm:items-center">
+        <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="p-5 sm:p-8">
+                <div class="flex flex-col">
+                    <div class="mb-7 flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
                         <div class="flex items-center gap-3">
-                            <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 shadow-xs backdrop-blur-xs">
-                                <svg class="h-5 w-5 text-blue-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
-                                    <circle cx="12" cy="12" r="3" />
-                                </svg>
+                            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-700 text-sm font-bold text-white">
+                                EV
                             </div>
                             <div>
-                                <span class="text-base font-bold tracking-tight text-white">ExamVision</span>
-                                <p class="text-[11px] text-blue-200/80">Smart Exam &amp; Class Proctoring</p>
+                                <p class="text-sm font-bold tracking-tight text-slate-900">ExamVision</p>
+                                <p class="text-xs text-slate-500">Portal Ujian Sekolah</p>
                             </div>
                         </div>
-
-                        <span class="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-semibold tracking-wider text-blue-100 uppercase">
-                            DEMO TAHAP 1
-                        </span>
+                        @if (config('examvision.demo_mode'))
+                            <x-demo-badge label="MODE DEMO" />
+                        @endif
                     </div>
 
-                    <!-- Headline + Mini Visual Preview UI -->
-                    <div class="relative z-10 my-8 space-y-6">
-                        <div>
-                            <h2 class="text-2xl font-bold leading-snug tracking-tight text-white sm:text-[26px]">
-                                Ujian lebih tenang, fokus, dan terawasi secara transparan.
-                            </h2>
-                            <p class="mt-2.5 text-xs leading-relaxed text-blue-100/80 sm:text-sm">
-                                Dirancang untuk ruang ujian sekolah yang nyaman — tanpa perekaman diam-diam dan dengan penyimpanan jawaban otomatis yang andal.
-                            </p>
-                        </div>
-
-                        <!-- Mini Pratinjau UI Pengawasan (Ilustrasi Ringan) -->
-                        <div class="rounded-2xl border border-white/15 bg-white/[0.07] p-4 backdrop-blur-xs">
-                            <div class="flex items-center justify-between border-b border-white/10 pb-3">
-                                <div class="flex items-center gap-2">
-                                    <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-                                    <span class="text-xs font-semibold text-white">Ruang Pengawasan Langsung</span>
-                                </div>
-                                <span class="rounded-md bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
-                                    MySQL Autosave
-                                </span>
-                            </div>
-
-                            <div class="mt-3.5 grid grid-cols-3 gap-2.5">
-                                <div class="rounded-xl border border-white/10 bg-white/[0.06] p-2.5">
-                                    <p class="text-[10px] text-blue-200/75">Kapasitas</p>
-                                    <p class="mt-0.5 text-sm font-bold text-white">50 PC</p>
-                                    <p class="mt-0.5 text-[10px] text-blue-200/70">per ruang</p>
-                                </div>
-                                <div class="rounded-xl border border-white/10 bg-white/[0.06] p-2.5">
-                                    <p class="text-[10px] text-blue-200/75">Media Siswa</p>
-                                    <p class="mt-0.5 text-sm font-bold text-white">{{ config('examvision.livekit.enabled') ? 'LiveKit' : 'Siap' }}</p>
-                                    <p class="mt-0.5 text-[10px] text-emerald-300">Kontrol izin</p>
-                                </div>
-                                <div class="rounded-xl border border-white/10 bg-white/[0.06] p-2.5">
-                                    <p class="text-[10px] text-blue-200/75">Keamanan</p>
-                                    <p class="mt-0.5 text-sm font-bold text-white">Terjadwal</p>
-                                    <p class="mt-0.5 text-[10px] text-blue-200/70">Waktu WIB</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Footer Strip Fitur Ringkas -->
-                    <div class="relative z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 pt-4 text-[11px] text-blue-100/80">
-                        <span class="inline-flex items-center gap-1.5">
-                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                            Jawaban tersimpan real-time
-                        </span>
-                        <span class="inline-flex items-center gap-1.5">
-                            <span class="h-1.5 w-1.5 rounded-full bg-sky-300"></span>
-                            Indikator kamera transparan
-                        </span>
-                        <span class="inline-flex items-center gap-1.5">
-                            <span class="h-1.5 w-1.5 rounded-full bg-blue-300"></span>
-                            Tanpa penalti otomatis AI
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Panel Kanan: Form Login Minimalis & Seimbang -->
-                <div class="flex flex-col justify-between p-6 sm:p-9 lg:col-span-6">
                     <div>
                         <div>
-                            <p class="text-xs font-semibold tracking-wider text-blue-700 uppercase">Selamat Datang</p>
-                            <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">Masuk ke ExamVision</h1>
-                            <p class="mt-1 text-sm text-slate-500">Pilih peran akun Anda untuk masuk ke portal ujian atau pengawasan.</p>
+                            <h1 class="text-xl font-semibold tracking-tight text-slate-900">Masuk ke akun Anda</h1>
+                            <p class="mt-1 text-sm text-slate-500">Pilih jenis akun dan masukkan data yang terdaftar.</p>
                         </div>
+
+                        @if (config('examvision.demo_mode'))
+                            <div class="mt-4 rounded-lg border border-blue-100 bg-blue-50 px-3.5 py-2.5 text-xs leading-relaxed text-blue-900">
+                                Mode demo aktif. Anda dapat menggunakan akun uji coba yang tersedia di bawah.
+                            </div>
+                        @endif
 
                         <!-- Switcher Peran -->
                         <div class="mt-6 grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200/90 bg-slate-100/80 p-1" role="tablist">
@@ -150,8 +83,8 @@
                                 <input id="exam_code"
                                        name="exam_code"
                                        type="text"
-                                       value="{{ old('exam_code', $demoExamCode) }}"
-                                       placeholder="Contoh: DEMO-MAT-10"
+                                       value="{{ old('exam_code', config('examvision.demo_mode') ? $demoExamCode : '') }}"
+                                       placeholder="Masukkan kode ujian"
                                        required
                                        class="ev-input mt-1.5 py-2.5 uppercase">
                             </div>
@@ -162,7 +95,7 @@
                                        name="identity_number"
                                        type="text"
                                        value="{{ old('identity_number') }}"
-                                       placeholder="Contoh: 2026001"
+                                       placeholder="Masukkan NIS atau nomor identitas"
                                        required
                                        class="ev-input mt-1.5 py-2.5">
                             </div>
@@ -209,7 +142,7 @@
                                        name="identifier"
                                        type="text"
                                        value="{{ old('identifier') }}"
-                                       placeholder="guru@demo.examvision.local"
+                                       placeholder="nama@sekolah.sch.id"
                                        required
                                        class="ev-input mt-1.5 py-2.5">
                             </div>
@@ -245,27 +178,33 @@
                         </form>
                     </div>
 
-                    <!-- Akses Cepat Uji Coba (Rapi di Bagian Bawah Form) -->
-                    <div class="mt-7 rounded-xl border border-slate-200/80 bg-slate-50/90 p-3.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-[11px] font-semibold text-slate-600">Uji Coba Akun Lokal</span>
-                            <x-demo-badge label="DEMO" />
+                    @if (config('examvision.demo_mode'))
+                        <div class="mt-7 border-t border-slate-100 pt-5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-800">Akun uji coba</p>
+                                    <p class="mt-0.5 text-xs text-slate-500">Isi formulir dengan data demo.</p>
+                                </div>
+                                <x-demo-badge label="DEMO" />
+                            </div>
+                            <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <button type="button"
+                                        onclick="window.fillDemoStudent()"
+                                        class="rounded-lg border border-slate-200 px-3 py-2.5 text-left text-xs font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50">
+                                    Isi akun siswa
+                                </button>
+                                <button type="button"
+                                        onclick="window.fillDemoTeacher()"
+                                        class="rounded-lg border border-slate-200 px-3 py-2.5 text-left text-xs font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50">
+                                    Isi akun guru
+                                </button>
+                            </div>
                         </div>
-                        <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            <button type="button"
-                                    onclick="window.fillDemoStudent()"
-                                    class="flex flex-col items-start rounded-lg border border-slate-200 bg-white px-3 py-2 text-left transition hover:border-blue-300 hover:bg-blue-50/50">
-                                <span class="text-[11px] font-semibold text-blue-700">Isi Form Siswa DEMO</span>
-                                <span class="mt-0.5 text-[10px] text-slate-500">DEMO-MAT-10 · 2026001 · demo1234</span>
-                            </button>
-                            <button type="button"
-                                    onclick="window.fillDemoTeacher()"
-                                    class="flex flex-col items-start rounded-lg border border-slate-200 bg-white px-3 py-2 text-left transition hover:border-blue-300 hover:bg-blue-50/50">
-                                <span class="text-[11px] font-semibold text-blue-700">Isi Form Guru DEMO</span>
-                                <span class="mt-0.5 text-[10px] text-slate-500">GURU-DEMO-01 · password</span>
-                            </button>
-                        </div>
-                    </div>
+                    @endif
+
+                    <p class="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+                        Ada kendala masuk? Hubungi guru pengawas.
+                    </p>
                 </div>
             </div>
         </div>
@@ -298,17 +237,19 @@
             button?.classList.toggle('text-slate-400', showing);
         };
 
-        window.fillDemoStudent = function () {
-            window.switchLoginTab('student');
-            document.getElementById('exam_code').value = 'DEMO-MAT-10';
-            document.getElementById('identity_number').value = '2026001';
-            document.getElementById('student_password').value = 'demo1234';
-        };
+        @if (config('examvision.demo_mode'))
+            window.fillDemoStudent = function () {
+                window.switchLoginTab('student');
+                document.getElementById('exam_code').value = 'DEMO-MAT-10';
+                document.getElementById('identity_number').value = '2026001';
+                document.getElementById('student_password').value = 'demo1234';
+            };
 
-        window.fillDemoTeacher = function () {
-            window.switchLoginTab('teacher');
-            document.getElementById('teacher_identifier').value = 'guru@demo.examvision.local';
-            document.getElementById('teacher_password').value = 'password';
-        };
+            window.fillDemoTeacher = function () {
+                window.switchLoginTab('teacher');
+                document.getElementById('teacher_identifier').value = 'guru@demo.examvision.local';
+                document.getElementById('teacher_password').value = 'password';
+            };
+        @endif
     </script>
 </x-layouts::app>

@@ -89,3 +89,26 @@
     background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
     background-size: 22px 22px;
 }
+
+[data-preview-container]:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    aspect-ratio: auto;
+    border-radius: 0;
+}
+
+[data-preview-container]:fullscreen [data-preview-stage] {
+    position: absolute;
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: min(100vw, calc(100vh * var(--preview-ratio, 1.7777778)));
+    height: min(100vh, calc(100vw / var(--preview-ratio, 1.7777778)));
+    aspect-ratio: var(--preview-ratio, 1.7777778);
+    overflow: hidden;
+    transform: translate(-50%, -50%);
+}
+
+[data-preview-container]:fullscreen video {
+    object-fit: contain;
+}

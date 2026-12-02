@@ -86,13 +86,116 @@ class TeacherDashboardAndMonitoringTest extends TestCase
 
         $component->assertSee('Soal Aktif: Nomor #4');
         $component->assertSee('Kunci jawaban disembunyikan selama ujian sesuai kebijakan ujian.');
-        $component->assertSee('AI Service belum terhubung');
+        $component->assertSee('Belum ada hasil inferensi');
 
         $this->assertDatabaseHas('teacher_access_logs', [
             'teacher_id' => $teacher->id,
             'exam_id' => $exam->id,
             'action' => 'focus_participant',
         ]);
+    }
+
+    public function test_offline_filter_count_includes_students_who_have_not_joined(): void
+    {
+        $teacher = User::query()->where('email', 'guru@demo.examvision.local')->firstOrFail();
+        $exam = Exam::query()->where('code', 'DEMO-MAT-10')->firstOrFail();
+
+        $component = Livewire::actingAs($teacher)
+            ->test(MonitoringDashboard::class, ['examId' => $exam->id]);
+        $participants = $component->viewData('participants');
+        $expectedCount = $participants->filter(fn (array $row): bool => $row['is_disconnected']
+            || $row['attempt_status'] === ExamAttempt::STATUS_NOT_STARTED)->count();
+
+        $this->assertGreaterThan($component->viewData('summary')['offline'], $expectedCount);
+        $component->assertSee("Terputus / Belum ({$expectedCount})");
+    }
+
+    public function test_finished_attempt_does_not_show_online_status_or_a_stale_face_box(): void
+    {
+        $teacher = User::query()->where('email', 'guru@demo.examvision.local')->firstOrFail();
+        $student = User::query()->where('identity_number', '2026003')->firstOrFail();
+        $exam = Exam::query()->where('code', 'DEMO-MAT-10')->firstOrFail();
+        $attempt = ExamAttempt::query()
+            ->where('exam_id', $exam->id)
+            ->where('user_id', $student->id)
+            ->firstOrFail();
+
+        $attempt->update([
+            'status' => ExamAttempt::STATUS_EXPIRED,
+            'connection_status' => ExamAttempt::CONNECTION_ONLINE,
+            'camera_status' => ExamAttempt::CAMERA_READY,
+            'last_seen_at' => now(),
+            'face_detected' => true,
+            'face_count' => 1,
+            'bounding_box' => ['x' => 20, 'y' => 10, 'width' => 60, 'height' => 80],
+            'emotion_label' => 'happy',
+            'emotion_confidence' => 0.84,
+            'ai_captured_at' => now(),
+        ]);
+
+        $this->assertSame(ExamAttempt::CONNECTION_OFFLINE, $attempt->effectiveConnectionStatus());
+
+        Livewire::actingAs($teacher)
+            ->test(MonitoringDashboard::class, ['examId' => $exam->id])
+            ->call('selectParticipant', $student->id)
+            ->assertSee('Terputus')
+            ->assertSee('Kamera Placeholder')
+            ->assertSee('Belum ada prediksi wajah')
+            ->assertDontSee('happy');
+    }
+
+    public function test_stale_reconnecting_attempt_is_offline_and_hides_its_last_prediction(): void
+    {
+        $teacher = User::query()->where('email', 'guru@demo.examvision.local')->firstOrFail();
+        $student = User::query()->where('identity_number', '2026003')->firstOrFail();
+        $exam = Exam::query()->where('code', 'DEMO-MAT-10')->firstOrFail();
+        $attempt = ExamAttempt::query()
+            ->where('exam_id', $exam->id)
+            ->where('user_id', $student->id)
+            ->firstOrFail();
+
+        $attempt->update([
+            'status' => ExamAttempt::STATUS_IN_PROGRESS,
+            'expires_at' => now()->addHour(),
+            'connection_status' => ExamAttempt::CONNECTION_RECONNECTING,
+            'camera_status' => ExamAttempt::CAMERA_READY,
+            'last_seen_at' => now()->subMinutes(2),
+            'face_detected' => true,
+            'face_count' => 1,
+            'bounding_box' => ['x' => 20, 'y' => 10, 'width' => 60, 'height' => 80],
+            'emotion_label' => 'happy',
+            'emotion_confidence' => 0.84,
+            'ai_captured_at' => now(),
+        ]);
+
+        $this->assertSame(ExamAttempt::CONNECTION_OFFLINE, $attempt->effectiveConnectionStatus());
+
+        Livewire::actingAs($teacher)
+            ->test(MonitoringDashboard::class, ['examId' => $exam->id])
+            ->call('selectParticipant', $student->id)
+            ->assertSee('Terputus')
+            ->assertSee('Kamera Placeholder')
+            ->assertSee('Belum ada prediksi wajah')
+            ->assertDontSee('happy');
+    }
+
+    public function test_teacher_can_switch_monitoring_exam_through_authorized_action(): void
+    {
+        $teacher = User::query()->where('email', 'guru@demo.examvision.local')->firstOrFail();
+        $exam = Exam::query()->where('code', 'DEMO-MAT-10')->firstOrFail();
+        $nextExam = Exam::query()->where('code', 'DEMO-INF-05')->firstOrFail();
+        $otherTeachersExam = Exam::query()->where('code', 'DEMO-EKO-01')->firstOrFail();
+
+        Livewire::actingAs($teacher)
+            ->test(MonitoringDashboard::class, ['examId' => $exam->id])
+            ->call('selectExam', $nextExam->id)
+            ->assertSet('examId', $nextExam->id)
+            ->assertSee($nextExam->code);
+
+        Livewire::actingAs($teacher)
+            ->test(MonitoringDashboard::class, ['examId' => $exam->id])
+            ->call('selectExam', $otherTeachersExam->id)
+            ->assertStatus(404);
     }
 
     public function test_teacher_cannot_access_or_monitor_another_teachers_exam(): void
@@ -128,8 +231,6 @@ class TeacherDashboardAndMonitoringTest extends TestCase
             ->assertStatus(501)
             ->assertJson(['status' => 'not_enabled']);
 
-        $this->postJson(route('api.internal.ai.predictions'), [])
-            ->assertUnauthorized();
     }
 
     public function test_teacher_sidebar_routes_render_successfully(): void

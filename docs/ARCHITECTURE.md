@@ -2,7 +2,7 @@
 
 ## 1. Ringkasan Sistem
 
-**ExamVision** adalah aplikasi ujian online berbasis web dengan dashboard pemantauan guru untuk satu ruang ujian hingga sekitar 50 komputer siswa.
+**ExamVision** adalah aplikasi ujian online berbasis web dengan dashboard pemantauan guru. Validasi streaming dimulai pada dua komputer; kapasitas yang lebih besar belum diklaim tanpa load test.
 
 Arsitektur mengikuti pemisahan tanggung jawab berikut:
 
@@ -14,21 +14,21 @@ Arsitektur mengikuti pemisahan tanggung jawab berikut:
   Basis data relasional utama untuk seluruh data master, ujian, jawaban tersimpan, log peristiwa teknis, dan log akses guru.
 - **Laravel Reverb + Laravel Echo (Tahap 2/3 Real-Time App Events):**
   Menyalurkan pembaruan status aplikasi (online/offline, nomor soal aktif, progres jawaban) melalui channel privat yang terotorisasi. Video/layar **tidak pernah** dikirim melalui Reverb.
-- **LiveKit SFU + WebRTC (Tahap 3 — Belum Aktif di Tahap 1):**
-  Menangani stream kamera dan screen share siswa ke dashboard guru. Pada Tahap 1, UI menampilkan placeholder berlabel **DEMO** secara eksplisit.
-- **Python FastAPI AI Service (Tahap 4 — Belum Aktif di Tahap 1):**
-  Layanan terpisah di `ai-service/` untuk deteksi wajah MediaPipe dan inferensi VGG-Face RAF-DB (7 kelas). Hanya mengirimkan metadata perkiraan ekspresi wajah ke Laravel.
+- **LiveKit SFU + WebRTC:**
+  Menangani stream kamera dan screen share siswa ke dashboard guru. Screen share hanya dipublikasikan setelah tindakan eksplisit di browser.
+- **Python FastAPI AI Service:**
+  Layanan terpisah di `ai-service/` untuk deteksi wajah MediaPipe dan inferensi VGG-Face FER2013 (7 kelas). Hanya metadata perkiraan ekspresi terbaru yang disimpan ke Laravel.
 
 ## 2. Rencana Implementasi Bertahap
 
 | Tahap | Fokus | Status Saat Ini |
 | :--- | :--- | :--- |
 | **Tahap 0** | Pemeriksaan workspace, instalasi Laravel 13 + Livewire 4, konfigurasi MySQL `examvision`, dokumentasi arsitektur, `.env.example`, dan Docker Compose | **Selesai** |
-| **Tahap 1** | MVP UI & alur ujian DEMO: login siswa/guru, lobby siswa, halaman ujian pilihan ganda, timer, navigasi soal, autosave, dashboard guru, manajemen ujian/soal, grid monitoring 50-peserta dengan placeholder kamera DEMO | **Selesai** |
-| **Tahap 2** | Integrasi penuh MySQL (seluruh entitas Eloquent, Policies, Form Requests, audit log) + persiapan Laravel Reverb + Echo | **Fondasi DB & Policy aktif; Reverb disiapkan** |
-| **Tahap 3** | Integrasi LiveKit PHP token generator + LiveKit JS SDK untuk publish kamera adaptif, screen share opsional siswa, dan fokus video guru | **Direncanakan (Placeholder API siap)** |
-| **Tahap 4** | Layanan Python FastAPI terpisah (`ai-service/`) dengan MediaPipe + TensorFlow VGG-Face RAF-DB, sampling frame terkontrol, dan smoothing | **Direncanakan (Belum dibuat di Tahap 1)** |
-| **Tahap 5** | Hardening produksi: HTTPS, secrets rotation, backup MySQL, rate limiting ketat, uji beban bertahap (2 -> 5 -> 10 -> 25 -> 50 peserta) | **Direncanakan** |
+| **Tahap 1** | UI dan alur ujian dengan data DEMO serta placeholder perangkat | **Selesai** |
+| **Tahap 2** | MySQL, Policies, audit log, Laravel Reverb + Echo | **Aktif; konfigurasi Reverb opt-in** |
+| **Tahap 3** | LiveKit kamera, screen share atas izin, fokus satu peserta | **Integrasi tersedia; perlu uji dua komputer** |
+| **Tahap 4** | FastAPI, MediaPipe VIDEO mode, model VGG-Face FER2013, metadata sampel | **Layanan dan integrasi tersedia; perlu validasi runtime/model** |
+| **Tahap 5** | Hardening dan load test bertahap | **Belum dilakukan** |
 
 ## 3. Struktur Folder Aplikasi
 
@@ -103,8 +103,8 @@ examvision/
 
 | Risiko | Dampak | Mitigasi |
 | :--- | :--- | :--- |
-| **Bandwidth & CPU browser guru saat membuka 50 stream video** | Browser guru macet / frame drop | Gunakan thumbnail kamera resolusi rendah/adaptif di grid; subscribe screen share resolusi penuh **hanya** untuk 1 siswa yang sedang difokuskan guru. |
+| **Bandwidth & CPU browser guru saat menambah peserta** | Browser guru macet / frame drop | Validasi dua komputer dahulu; gunakan thumbnail adaptif dan subscribe screen share hanya untuk siswa yang difokuskan. |
 | **Paket PHP LiveKit tidak terawat / tidak kompatibel PHP 8.3+** | Gagal generate JWT room token | Evaluasi `agence104/livekit-server-sdk` sebelum dipasang; fallback menggunakan pembentuk JWT HS256 sesuai spesifikasi protokol LiveKit resmi. |
 | **Koneksi Wi-Fi kelas putus sementara saat ujian** | Siswa panik atau jawaban hilang | Autosave langsung ke MySQL tiap memilih opsi, timer dihitung dari `expires_at` server, detektor koneksi JS memberi status jelas dan memulihkan sesi saat refresh. |
-| **Inferensi AI 50 stream bersamaan pada satu GPU/CPU** | Antrean menumpuk dan latency tinggi | Sampling frame interval terkontrol (mis. 5 detik/siswa), uji beban bertahap (1 -> 2 -> 5 -> 10 -> 25 -> 50), tidak mengirim frame lewat HTTP tanpa pembatasan. |
+| **Inferensi AI beberapa stream bersamaan pada satu GPU/CPU** | Antrean menumpuk dan latency tinggi | Batasi sampling frame (default 5 detik), uji mulai satu lalu dua stream, ukur latency/throughput sebelum menaikkan batas. |
 | **Salah tafsir indikator ekspresi wajah AI** | Keputusan tidak adil terhadap siswa | Label UI dikunci sebagai "Perkiraan ekspresi wajah", bukan skor atau deteksi kecurangan; tidak ada penalti otomatis. |

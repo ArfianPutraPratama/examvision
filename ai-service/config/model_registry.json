@@ -1,0 +1,23 @@
+{
+  "default_model_key": "vggface-fer2013",
+  "models": [
+    {
+      "key": "vggface-fer2013",
+      "name": "VGG-Face FER2013",
+      "dataset": "FER2013",
+      "enabled": true,
+      "model_path": "models/fer2013/best_vggface_fer2013_notta.keras",
+      "config_path": "config/config.json",
+      "class_names_path": "config/class_names.json"
+    },
+    {
+      "key": "vggface-rafdb",
+      "name": "VGG-Face RAF-DB",
+      "dataset": "RAF-DB",
+      "enabled": false,
+      "model_path": "models/rafdb/best_vggface_rafdb.keras",
+      "config_path": "config/rafdb_config.json",
+      "class_names_path": "config/rafdb_class_names.json"
+    }
+  ]
+}

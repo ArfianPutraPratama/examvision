@@ -1,7 +1,7 @@
 <div class="grid grid-cols-1 gap-6 xl:grid-cols-12">
     <!-- Form Tambah Soal -->
     <section class="ev-card p-6 xl:col-span-5">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-slate-900">Tambah Soal Pilihan Ganda</h2>
             @if ($exam->is_demo)
                 <x-demo-badge />

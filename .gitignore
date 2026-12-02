@@ -19,6 +19,12 @@
 /storage/*.key
 /storage/pail
 /vendor
+/ai-service/models/**/*.keras
+/ai-service/models/**/*.tflite
+/ai-service/.venv*/
+/ai-service/.pytest_cache/
+/ai-service/**/__pycache__/
+/livekit.yaml
 Homestead.json
 Homestead.yaml
 Thumbs.db

@@ -9,6 +9,7 @@
                 examId: @js($exam?->id),
                 endpoint: @js(route('api.livekit.token')),
             });
+            window.ExamVisionRealtime?.connect(@js($exam?->id));
             syncFocus(@js($selectedStudentId));
 
             $wire.$watch('examId', (nextExamId) => {
@@ -17,6 +18,7 @@
                     examId: nextExamId ? Number(nextExamId) : null,
                     endpoint: @js(route('api.livekit.token')),
                 });
+                window.ExamVisionRealtime?.connect(nextExamId);
             });
 
             $wire.$watch('selectedStudentId', (studentId) => {
@@ -46,7 +48,7 @@
             </p>
         </div>
     @else
-        <div class="ev-card flex items-center justify-between px-5 py-3 text-xs">
+        <div class="ev-card flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs">
             <span class="font-semibold text-slate-700">Koneksi LiveKit SFU Ruang Ujian</span>
             <span id="teacher-livekit-badge" wire:ignore class="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                 Menghubungkan...
@@ -57,16 +59,16 @@
     <!-- Bar Atas: Pemilih Ujian & Metrik -->
     <div class="ev-card p-5">
         <div class="flex flex-wrap items-center justify-between gap-4">
-            <div class="flex flex-wrap items-center gap-3">
-                <div>
+            <div class="flex min-w-0 flex-wrap items-center gap-3">
+                <div class="w-full min-w-0 sm:w-auto">
                     <label for="monitoring-exam-select" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                         Pilih Ruang Ujian
                     </label>
                     <select id="monitoring-exam-select"
-                            wire:model.live="examId"
-                            class="ev-input mt-1 w-auto py-1.5 font-semibold text-slate-800">
+                            wire:change="selectExam($event.target.value)"
+                            class="ev-input mt-1 w-full min-w-0 py-1.5 font-semibold text-slate-800 sm:w-auto sm:max-w-md">
                         @forelse ($exams as $item)
-                            <option value="{{ $item->id }}">
+                            <option value="{{ $item->id }}" @selected($item->id === $examId)>
                                 {{ $item->code }} — {{ $item->title }} ({{ $item->status }})
                             </option>
                         @empty
@@ -74,6 +76,27 @@
                         @endforelse
                     </select>
                 </div>
+
+                @if ($exam)
+                    <div class="w-full min-w-0 sm:w-auto">
+                        <label for="monitoring-ai-model" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            Model perkiraan ekspresi
+                        </label>
+                        <select id="monitoring-ai-model"
+                                wire:model="aiModelKey"
+                                wire:change="updateAiModel"
+                                class="ev-input mt-1 w-full min-w-0 py-1.5 font-semibold text-slate-800 sm:w-auto sm:max-w-xs">
+                            @foreach (config('examvision.ai_service.models', []) as $key => $model)
+                                <option value="{{ $key }}" @disabled(! $model['available'])>
+                                    {{ $model['name'] }}{{ $model['available'] ? '' : ' (belum tersedia)' }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('aiModelKey')
+                            <p class="mt-1 text-[11px] text-rose-700">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endif
 
                 @if ($exam?->is_demo)
                     <x-demo-badge label="DATA DEMO · KAMERA PLACEHOLDER" />
@@ -103,7 +126,7 @@
                     $filters = [
                         'all' => 'Semua (' . $summary['total'] . ')',
                         'online' => 'Online (' . $summary['online'] . ')',
-                        'offline' => 'Terputus / Belum (' . $summary['offline'] . ')',
+                        'offline' => 'Terputus / Belum (' . $summary['offline_or_not_started'] . ')',
                         'camera_issue' => 'Kamera Bermasalah (' . $summary['camera_issue'] . ')',
                         'screen_active' => 'Screen Share Aktif (' . $summary['screen_active'] . ')',
                     ];
@@ -127,7 +150,7 @@
                     <button type="button"
                             wire:click="setGridMode('compact')"
                             class="rounded-md px-2.5 py-1 font-semibold transition {{ $gridMode === 'compact' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900' }}">
-                        Kompak (50)
+                        Kompak
                     </button>
                     <button type="button"
                             wire:click="setGridMode('comfortable')"
@@ -142,7 +165,7 @@
     <!-- Area Grid + Panel Detail Fokus -->
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <!-- Grid Peserta -->
-        <div class="{{ $focusedParticipant ? 'lg:col-span-7' : 'lg:col-span-12' }}">
+        <div class="{{ $focusedParticipant ? 'lg:col-span-6' : 'lg:col-span-12' }}">
             @if (! $exam)
                 <div class="ev-card p-10 text-center text-sm text-slate-500">
                     Pilih atau buat ujian terlebih dahulu untuk memantau peserta.
@@ -193,6 +216,24 @@
                                         DEMO
                                     </span>
                                 @endif
+                                @if ($row['face_detected'] && $row['bounding_box'])
+                                    @php
+                                        $box = $row['bounding_box'];
+                                        $boxWidth = max(1, (int) ($box['image_width'] ?? 1));
+                                        $boxHeight = max(1, (int) ($box['image_height'] ?? 1));
+                                    @endphp
+                                    <div data-ai-face-box="{{ $student->id }}"
+                                         class="pointer-events-none absolute z-30 rounded border-2 border-lime-300"
+                                         style="left: {{ ($box['x'] / $boxWidth) * 100 }}%; top: {{ ($box['y'] / $boxHeight) * 100 }}%; width: {{ ($box['width'] / $boxWidth) * 100 }}%; height: {{ ($box['height'] / $boxHeight) * 100 }}%">
+                                        <span data-ai-face-label class="absolute top-0 left-0 z-10 whitespace-nowrap rounded-br bg-lime-300/95 px-1.5 py-0.5 text-[9px] leading-none font-bold text-slate-950 shadow">
+                                            {{ $row['emotion'] }}{{ $row['emotion_confidence'] !== null ? ' · ' . number_format($row['emotion_confidence'] * 100, 1) . '%' : '' }}
+                                        </span>
+                                    </div>
+                                @else
+                                    <div data-ai-face-box="{{ $student->id }}" class="pointer-events-none absolute z-30 hidden rounded border-2 border-lime-300">
+                                        <span data-ai-face-label class="absolute top-0 left-0 z-10 whitespace-nowrap rounded-br bg-lime-300/95 px-1.5 py-0.5 text-[9px] leading-none font-bold text-slate-950 shadow"></span>
+                                    </div>
+                                @endif
                                 @if ($row['seat_number'])
                                     <span class="absolute top-1.5 right-1.5 z-20 rounded bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-200">
                                         {{ $row['seat_number'] }}
@@ -230,6 +271,16 @@
 
                             <!-- Nomor Soal & Progres -->
                             <div class="mt-2.5 space-y-1.5">
+                                <div data-ai-prediction="{{ $student->id }}"
+                                     class="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1 text-[10px]">
+                                    <span class="truncate text-slate-600">
+                                        Ekspresi: <strong data-ai-label class="text-slate-800">{{ $row['face_detected'] ? $row['emotion'] : 'Belum ada prediksi wajah' }}</strong>
+                                    </span>
+                                    <span data-ai-confidence class="shrink-0 font-semibold text-slate-700">
+                                        {{ $row['face_detected'] && $row['emotion_confidence'] !== null ? number_format($row['emotion_confidence'] * 100, 1) . '%' : '—' }}
+                                    </span>
+                                    <span data-ai-state class="sr-only">{{ $row['face_detected'] ? 'Wajah terdeteksi' : 'Tidak ada wajah' }}</span>
+                                </div>
                                 <div class="flex items-center justify-between text-[11px] text-slate-600">
                                     <span>
                                         {{ $row['current_question_number'] > 0 ? 'Soal #' . $row['current_question_number'] : 'Belum mulai' }}
@@ -269,7 +320,7 @@
                 $focusStudent = $focusedParticipant['student'];
                 $focusAttempt = $focusedParticipant['attempt'];
             @endphp
-            <aside class="lg:col-span-5">
+            <aside class="lg:col-span-6">
                 <div class="ev-card sticky top-20 space-y-4 p-5">
                     <div class="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-4">
                         <div>
@@ -294,13 +345,50 @@
                     <!-- Fokus Kamera & Screen Share (LiveKit jika aktif, status jujur jika belum) -->
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div wire:key="focus-cam-wrapper-{{ $focusStudent->id }}"
+                             data-preview-container
                              class="relative flex aspect-video flex-col items-center justify-center overflow-hidden rounded-lg border border-slate-700/70 bg-[#0f172a] p-3 text-center text-slate-200">
-                            <div wire:ignore
-                                 wire:key="focus-cam-slot-{{ $focusStudent->id }}"
-                                 data-lk-focus-cam="{{ $focusStudent->id }}"
-                                 class="absolute inset-0 z-10 overflow-hidden rounded-lg">
-                                <div data-lk-placeholder class="hidden"></div>
+                            @php
+                                $focusFrame = $focusedParticipant['bounding_box'] ?? [];
+                                $focusFrameWidth = max(1, (int) ($focusFrame['image_width'] ?? 16));
+                                $focusFrameHeight = max(1, (int) ($focusFrame['image_height'] ?? 9));
+                            @endphp
+                            <div data-preview-stage
+                                 class="absolute inset-0"
+                                 style="--preview-ratio: {{ $focusFrameWidth / $focusFrameHeight }}">
+                                <div wire:ignore
+                                     wire:key="focus-cam-slot-{{ $focusStudent->id }}"
+                                     data-lk-focus-cam="{{ $focusStudent->id }}"
+                                     class="absolute inset-0 z-10 overflow-hidden rounded-lg">
+                                    <div data-lk-placeholder class="hidden"></div>
+                                </div>
+                                @if ($focusedParticipant['face_detected'] && $focusedParticipant['bounding_box'])
+                                    @php
+                                        $focusBox = $focusedParticipant['bounding_box'];
+                                        $focusBoxWidth = max(1, (int) ($focusBox['image_width'] ?? 1));
+                                        $focusBoxHeight = max(1, (int) ($focusBox['image_height'] ?? 1));
+                                    @endphp
+                                    <div data-ai-face-box="{{ $focusStudent->id }}"
+                                         class="pointer-events-none absolute z-30 rounded border-2 border-lime-300"
+                                         style="left: {{ ($focusBox['x'] / $focusBoxWidth) * 100 }}%; top: {{ ($focusBox['y'] / $focusBoxHeight) * 100 }}%; width: {{ ($focusBox['width'] / $focusBoxWidth) * 100 }}%; height: {{ ($focusBox['height'] / $focusBoxHeight) * 100 }}%">
+                                        <span data-ai-face-label class="absolute top-0 left-0 z-10 whitespace-nowrap rounded-br bg-lime-300/95 px-1.5 py-0.5 text-[9px] leading-none font-bold text-slate-950 shadow">
+                                            {{ $focusedParticipant['emotion'] }}{{ $focusedParticipant['emotion_confidence'] !== null ? ' · ' . number_format($focusedParticipant['emotion_confidence'] * 100, 1) . '%' : '' }}
+                                        </span>
+                                    </div>
+                                @else
+                                    <div data-ai-face-box="{{ $focusStudent->id }}" class="pointer-events-none absolute z-30 hidden rounded border-2 border-lime-300">
+                                        <span data-ai-face-label class="absolute top-0 left-0 z-10 whitespace-nowrap rounded-br bg-lime-300/95 px-1.5 py-0.5 text-[9px] leading-none font-bold text-slate-950 shadow"></span>
+                                    </div>
+                                @endif
                             </div>
+                            <button type="button"
+                                    data-preview-fullscreen
+                                    aria-label="Perbesar preview kamera siswa"
+                                    title="Perbesar preview kamera"
+                                    class="absolute top-2 right-2 z-40 inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/20 bg-slate-950/75 text-white shadow transition hover:bg-slate-800 focus:ring-2 focus:ring-white/70 focus:outline-none">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3m13 5h3a2 2 0 0 0 2-2v-3"/>
+                                </svg>
+                            </button>
                             <span class="rounded bg-blue-500/20 px-2 py-0.5 text-[10px] font-bold text-blue-200">KAMERA SISWA</span>
                             <p class="mt-2 text-xs font-semibold">
                                 @if ($focusedParticipant['has_camera_issue'])
@@ -317,13 +405,25 @@
                         </div>
 
                         <div wire:key="focus-screen-wrapper-{{ $focusStudent->id }}"
+                             data-preview-container
                              class="relative flex aspect-video flex-col items-center justify-center overflow-hidden rounded-lg border border-slate-700/70 bg-[#0f172a] p-3 text-center text-slate-200">
-                            <div wire:ignore
-                                 wire:key="focus-screen-slot-{{ $focusStudent->id }}"
-                                 data-lk-focus-screen="{{ $focusStudent->id }}"
-                                 class="absolute inset-0 z-10 overflow-hidden rounded-lg">
-                                <div data-lk-placeholder class="hidden"></div>
+                            <div data-preview-stage class="absolute inset-0" style="--preview-ratio: 1.7777778">
+                                <div wire:ignore
+                                     wire:key="focus-screen-slot-{{ $focusStudent->id }}"
+                                     data-lk-focus-screen="{{ $focusStudent->id }}"
+                                     class="absolute inset-0 z-10 overflow-hidden rounded-lg">
+                                    <div data-lk-placeholder class="hidden"></div>
+                                </div>
                             </div>
+                            <button type="button"
+                                    data-preview-fullscreen
+                                    aria-label="Perbesar preview screen share"
+                                    title="Perbesar preview screen share"
+                                    class="absolute top-2 right-2 z-40 inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/20 bg-slate-950/75 text-white shadow transition hover:bg-slate-800 focus:ring-2 focus:ring-white/70 focus:outline-none">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3m13 5h3a2 2 0 0 0 2-2v-3"/>
+                                </svg>
+                            </button>
                             <span class="rounded bg-blue-500/20 px-2 py-0.5 text-[10px] font-bold text-blue-200">SCREEN SHARE</span>
                             <p class="mt-2 text-xs font-semibold">
                                 {{ $focusedParticipant['is_screen_active'] ? 'Berbagi Layar Aktif' : 'Belum Berbagi Layar' }}
@@ -385,17 +485,26 @@
                         </div>
                     @endif
 
-                    <!-- Perkiraan Ekspresi Wajah (Tahap 4 — Informatif Non-Skor) -->
-                    <div class="rounded-lg border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs">
+                    <!-- Perkiraan ekspresi wajah, hanya informasi pendukung -->
+                    <div data-ai-prediction="{{ $focusStudent->id }}" class="rounded-lg border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-slate-800">Perkiraan Ekspresi Wajah</span>
-                            <span class="ev-code-chip text-[10px]">Tahap 4 · Belum Aktif</span>
+                            <span data-ai-confidence class="ev-code-chip text-[10px]">
+                                {{ $focusedParticipant['face_detected'] && $focusedParticipant['emotion_confidence'] !== null ? number_format($focusedParticipant['emotion_confidence'] * 100, 1) . '%' : '—' }}
+                            </span>
                         </div>
                         <p class="mt-1.5 text-slate-600">
-                            Status: <strong>AI Service belum terhubung</strong> (model VGG-Face RAF-DB diintegrasikan di Tahap 4).
+                            Status: <strong data-ai-state>{{ $focusedParticipant['face_detected'] ? 'Wajah terdeteksi' : ($focusAttempt?->ai_captured_at ? 'Wajah tidak terdeteksi' : 'Belum ada hasil inferensi') }}</strong>.
+                            Perkiraan: <strong data-ai-label>{{ $focusedParticipant['face_detected'] ? $focusedParticipant['emotion'] : '—' }}</strong>
                         </p>
                         <p class="mt-1 text-[11px] text-slate-500">
-                            Catatan etika: Indikator AI hanya bersifat perkiraan informatif, bukan deteksi kecurangan, dan tidak memengaruhi nilai siswa.
+                            Model: {{ config('examvision.ai_service.models.' . ($focusAttempt?->ai_model_key ?? $exam->ai_model_key) . '.name', 'VGG-Face FER2013') }}
+                            @if ($focusAttempt?->ai_captured_at)
+                                · diperbarui {{ $focusAttempt->ai_captured_at->format('H:i:s') }}
+                            @endif
+                        </p>
+                        <p class="mt-1 text-[11px] text-slate-500">
+                            Hasil ini hanya perkiraan ekspresi, bukan penilaian psikologis atau bukti kecurangan, dan tidak memengaruhi nilai.
                         </p>
                     </div>
 

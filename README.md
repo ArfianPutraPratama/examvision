@@ -1,17 +1,17 @@
 # ExamVision (Laravel 13 Edition)
 
-Sistem ujian online berbasis web dengan dashboard pemantauan guru untuk satu ruang kelas hingga sekitar 50 komputer siswa.
+Sistem ujian online berbasis web dengan dashboard pemantauan guru. Pengujian streaming dimulai dari dua komputer; kapasitas lebih besar hanya dapat dinyatakan setelah uji beban terukur.
 
-> **Status Pengembangan:** **Tahap 0 & Tahap 1 (MVP UI + Fondasi MySQL DEMO)** selesai.
-> Integrasi video WebRTC (**LiveKit**, Tahap 3) dan layanan inferensi AI (**Python FastAPI + VGG-Face RAF-DB**, Tahap 4) sengaja **belum diaktifkan** dan ditampilkan secara eksplisit sebagai placeholder **DEMO**.
+> **Status Pengembangan:** Laravel 13 + MySQL, Reverb, LiveKit, serta jalur inferensi FastAPI telah disiapkan. Koneksi eksternal tetap opt-in melalui `.env`; streaming dan AI harus diuji pada dua komputer terlebih dahulu. Belum ada hasil load test untuk kapasitas lebih besar.
 
 ## Stack Teknologi
 
 - **Backend & Full-Stack Framework:** Laravel 13 (`^13.0`), PHP 8.3+
 - **UI & Interaktivitas:** Blade + Livewire 4 (`^4.4`) + Tailwind CSS v4 + Vite
 - **Database Utama:** MySQL 8.0+ (`utf8mb4_unicode_ci`, InnoDB)
-- **JavaScript Browser Modules:** `resources/js/` (countdown berbasis waktu server, deteksi koneksi browser, placeholder LiveKit)
-- **Tahap Mendatang:** Laravel Reverb + Echo (Tahap 2/3), LiveKit SFU (Tahap 3), Python FastAPI AI Service (Tahap 4)
+- **JavaScript Browser Modules:** `resources/js/` (countdown, LiveKit, Laravel Echo, dan sampling AI berkala dengan izin kamera)
+- **Media:** LiveKit SFU + WebRTC; Laravel Reverb + Echo untuk metadata status saja
+- **AI:** layanan FastAPI terpisah dengan VGG-Face FER2013 dan MediaPipe Face Detector
 
 ## Persyaratan Lokal
 
@@ -58,6 +58,13 @@ Sistem ujian online berbasis web dengan dashboard pemantauan guru untuk satu rua
    ```
    Lalu buka `http://127.0.0.1:8000` (atau gunakan virtual host Laragon seperti `http://examvision.test` jika diaktifkan).
 
+## Reverb, LiveKit, dan AI
+
+- Atur kredensial lokal Reverb di `.env`, lalu jalankan `php artisan reverb:start` bersama Laravel. Reverb hanya membawa metadata status, bukan media.
+- Aktifkan LiveKit setelah `LIVEKIT_URL`, API key/secret, dan persetujuan media siswa dikonfigurasi.
+- Lihat [docs/AI_SERVICE.md](docs/AI_SERVICE.md) untuk menjalankan FastAPI. Model `.keras` dan detector berada di `ai-service/models/`, tidak di `public/`; binary model diabaikan Git.
+- Mulai pengujian dengan dua komputer. Jangan menganggap konfigurasi `EXAMVISION_MAX_STUDENTS_PER_ROOM` sebagai kapasitas yang telah diuji.
+
 ## Akun DEMO (Data Uji Lokal)
 
 Semua akun dan data awal diberi tanda **DEMO** oleh `Database\Seeders\DemoExamSeeder`:
@@ -75,6 +82,7 @@ Semua akun dan data awal diberi tanda **DEMO** oleh `Database\Seeders\DemoExamSe
 - [docs/API.md](docs/API.md) — Daftar route web, API autosave, endpoint LiveKit/AI, dan channel Reverb.
 - [docs/PRIVACY.md](docs/PRIVACY.md) — Prinsip privasi, kerahasiaan kunci jawaban, dan batasan etika AI.
 - [docs/TEST_PLAN.md](docs/TEST_PLAN.md) — Rencana pengujian otomatis dan uji beban bertahap.
+- [docs/DEPLOYMENT_CASAOS.md](docs/DEPLOYMENT_CASAOS.md) — Build GHCR dan deployment manual CasaOS/Portainer melalui Tailscale.
 
 ## Menjalankan Pengujian & Pemeriksaan Kualitas
 

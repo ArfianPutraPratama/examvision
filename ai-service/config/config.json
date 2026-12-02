@@ -1,0 +1,48 @@
+{
+    "model_name": "VGG-Face FER2013",
+    "model_filename": "best_vggface_fer2013_notta.keras",
+    "model_input_shape": [
+        224,
+        224,
+        3
+    ],
+    "num_classes": 7,
+    "source_dataset_image_shape": [
+        48,
+        48,
+        1
+    ],
+    "source_color_space": "grayscale",
+    "inference_face_crop": {
+        "detector": "MediaPipe Tasks Face Detector / BlazeFace Short Range",
+        "detector_model_filename": "blaze_face_short_range.tflite",
+        "minimum_detection_confidence": 0.5,
+        "crop_padding_ratio": 0.08,
+        "resize_crop_to_source_size": [
+            48,
+            48
+        ],
+        "downsample_interpolation": "OpenCV INTER_AREA"
+    },
+    "preprocessing": {
+        "grayscale_to_rgb": true,
+        "resize_size": [
+            224,
+            224
+        ],
+        "resize_method": "bilinear",
+        "channel_order_before_mean_subtraction": "BGR",
+        "vggface_mean_bgr": [
+            93.594,
+            104.7624,
+            129.1863
+        ],
+        "input_dtype": "float32",
+        "training_augmentation_enabled_during_inference": false
+    },
+    "output": {
+        "activation": "softmax",
+        "class_names_file": "class_names.json"
+    },
+    "seed": 42
+}

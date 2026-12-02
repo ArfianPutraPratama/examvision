@@ -7,10 +7,11 @@ Dokumen ini mengikat seluruh pengembangan dan operasional **ExamVision**:
    - Tidak diperbolehkan mengambil tangkapan kamera atau layar secara diam-diam.
    - Screen share hanya dimulai setelah siswa menekan tombol secara eksplisit dan menyetujui dialog izin browser.
 2. **Tidak Ada Penyimpanan Video/Layar Default:**
-   - Streaming media (pada Tahap 3 LiveKit) diproses secara langsung (live) dan tidak disimpan sebagai rekaman video atau rekaman layar secara default.
+   - Streaming media melalui LiveKit diproses secara langsung dan tidak disimpan sebagai rekaman video atau rekaman layar secara default.
+   - Jika layanan AI diaktifkan, sampel frame kamera hanya dikirim setelah siswa menyalakan kamera dengan izin browser; frame diproses sementara dan tidak ditulis ke MySQL atau penyimpanan file. Laravel hanya menyimpan metadata prediksi terbaru per attempt.
    - `exam_events` hanya menyimpan metadata teknis (misalnya waktu join, status izin kamera, start/stop screen share, atau reconnect), **bukan** gambar atau video.
 3. **Batasan Ketat Penggunaan AI:**
-   - Hasil model AI pada Tahap 4 selalu dilabeli **perkiraan ekspresi wajah**, bukan emosi atau kondisi psikologis yang pasti.
+   - Hasil model AI selalu dilabeli **perkiraan ekspresi wajah**, bukan emosi atau kondisi psikologis yang pasti.
    - Aplikasi dilarang menyimpulkan siswa menyontek, berbohong, bingung, atau tidak memahami soal hanya berdasarkan ekspresi wajah, arah mata, atau pose kepala.
    - Ekspresi wajah **tidak boleh** dipakai untuk memotong nilai, memberi hukuman, atau membuat keputusan otomatis. Guru hanya dapat melihatnya sebagai konteks tambahan dengan keputusan akhir di tangan manusia.
 4. **Kerahasiaan Kunci Jawaban Selama Ujian:**

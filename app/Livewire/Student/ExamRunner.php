@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Student;
 
+use App\Events\ExamAttemptMonitoringUpdated;
 use App\Models\ExamAttempt;
 use App\Models\ExamQuestion;
 use App\Services\ExamAttemptService;
@@ -82,7 +83,8 @@ class ExamRunner extends Component
         $this->currentQuestionNumber = $target;
 
         if ($attempt->isInProgress()) {
-            $attemptService->updateProgress($attempt, questionNumber: $target, connectionStatus: $this->connectionState);
+            $updated = $attemptService->updateProgress($attempt, questionNumber: $target, connectionStatus: $this->connectionState);
+            event(new ExamAttemptMonitoringUpdated($updated));
         }
     }
 
@@ -108,6 +110,7 @@ class ExamRunner extends Component
 
         try {
             $answer = $attemptService->saveAnswer($attempt, $question, $optionId);
+            event(new ExamAttemptMonitoringUpdated($attempt->fresh()));
             $this->selectedAnswers[$questionId] = $optionId;
             $this->lastSavedAt = $answer->answered_at?->format('H:i:s') ?? now()->format('H:i:s');
             $this->errorMessage = null;
@@ -181,7 +184,8 @@ class ExamRunner extends Component
         }
 
         $this->cameraPlaceholderStatus = $status;
-        $attemptService->updateProgress($attempt, cameraStatus: $status);
+        $updated = $attemptService->updateProgress($attempt, cameraStatus: $status);
+        event(new ExamAttemptMonitoringUpdated($updated));
         $attemptService->recordEvent($attempt, $attempt->user, 'camera_permission', [
             'status' => $status,
         ]);
@@ -211,7 +215,8 @@ class ExamRunner extends Component
         }
 
         $this->screenSharePlaceholderState = $status;
-        $attemptService->updateProgress($attempt, screenShareStatus: $status);
+        $updated = $attemptService->updateProgress($attempt, screenShareStatus: $status);
+        event(new ExamAttemptMonitoringUpdated($updated));
         $attemptService->recordEvent(
             $attempt,
             $attempt->user,
@@ -241,7 +246,8 @@ class ExamRunner extends Component
         $attempt = $this->loadAttempt();
 
         if ($attempt->isInProgress()) {
-            $attemptService->updateProgress($attempt, connectionStatus: $state);
+            $updated = $attemptService->updateProgress($attempt, connectionStatus: $state);
+            event(new ExamAttemptMonitoringUpdated($updated));
             $attemptService->recordEvent($attempt, $attempt->user, 'connection_state', ['status' => $state]);
         }
     }
@@ -259,6 +265,7 @@ class ExamRunner extends Component
             questionNumber: $this->currentQuestionNumber,
             connectionStatus: $this->connectionState
         );
+        event(new ExamAttemptMonitoringUpdated($updated));
 
         if ($updated->isFinished()) {
             $this->feedbackMessage = 'Waktu ujian telah berakhir dan jawaban telah dikumpulkan otomatis.';
@@ -270,7 +277,8 @@ class ExamRunner extends Component
     {
         $attempt = $this->loadAttempt();
         if ($attempt->isInProgress()) {
-            $attemptService->finalize($attempt, ExamAttempt::STATUS_EXPIRED);
+            $updated = $attemptService->finalize($attempt, ExamAttempt::STATUS_EXPIRED);
+            event(new ExamAttemptMonitoringUpdated($updated));
             $this->showSubmitModal = false;
             $this->feedbackMessage = 'Waktu ujian berakhir. Seluruh jawaban tersimpan telah dikumpulkan.';
         }
@@ -291,7 +299,8 @@ class ExamRunner extends Component
         $attempt = $this->loadAttempt();
         $this->authorize('submit', $attempt);
 
-        $attemptService->finalize($attempt, ExamAttempt::STATUS_SUBMITTED);
+        $updated = $attemptService->finalize($attempt, ExamAttempt::STATUS_SUBMITTED);
+        event(new ExamAttemptMonitoringUpdated($updated));
         $this->showSubmitModal = false;
         $this->feedbackMessage = 'Ujian berhasil dikumpulkan. Terima kasih telah mengikuti ujian.';
     }

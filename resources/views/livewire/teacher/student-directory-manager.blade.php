@@ -104,7 +104,7 @@
         <!-- Panel Kanan Ringkas: Tab Kelola Kelas & Kursi -->
         <section class="ev-card flex flex-col p-5 sm:p-6 lg:col-span-5"
                  x-data="{ setupTab: @if ($errors->has('newSeatNumber')) 'seats' @else 'classes' @endif }">
-            <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900">Kelola Kelas &amp; Kursi</h3>
                     <p class="mt-0.5 text-xs text-slate-500">Tambah kelas atau nomor kursi lab secara terpisah.</p>
@@ -229,8 +229,8 @@
                 <p class="text-xs text-slate-500">Daftar akun siswa aktif yang siap ditugaskan ke kelas maupun ujian.</p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-                <div class="relative">
+            <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                <div class="relative w-full sm:w-auto">
                     <svg class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <circle cx="11" cy="11" r="8" />
                         <path d="m21 21-4.3-4.3" />
@@ -238,12 +238,12 @@
                     <input wire:model.live.debounce.250ms="search"
                            type="search"
                            placeholder="Cari nama atau NIS..."
-                           class="ev-input-sm w-48 pl-8 sm:w-56">
+                           class="ev-input-sm w-full pl-8 sm:w-56">
                 </div>
 
                 <select wire:model.live="filterClassId"
                         aria-label="Filter Kelas"
-                        class="ev-input-sm font-medium text-slate-700">
+                        class="ev-input-sm w-full min-w-0 font-medium text-slate-700 sm:w-auto sm:max-w-48">
                     <option value="">Semua Kelas</option>
                     @foreach ($classes as $class)
                         <option value="{{ $class->id }}">{{ $class->name }}</option>
@@ -252,7 +252,7 @@
 
                 <select wire:model.live="perPage"
                         aria-label="Jumlah siswa per halaman"
-                        class="ev-input-sm font-medium text-slate-700">
+                        class="ev-input-sm w-full min-w-0 font-medium text-slate-700 sm:w-auto">
                     <option value="10">10 / hal</option>
                     <option value="25">25 / hal</option>
                     <option value="50">50 / hal</option>

@@ -21,6 +21,15 @@ class StudentExamFlowTest extends TestCase
         $this->seed(DemoExamSeeder::class);
     }
 
+    public function test_student_root_redirects_to_exam_list(): void
+    {
+        $student = User::query()->where('identity_number', '2026001')->firstOrFail();
+
+        $this->actingAs($student)
+            ->get('/student')
+            ->assertRedirect(route('student.exams.index'));
+    }
+
     public function test_student_can_open_lobby_start_exam_and_persist_answers_across_refresh(): void
     {
         $student = User::query()->where('identity_number', '2026001')->firstOrFail();
@@ -145,6 +154,91 @@ class StudentExamFlowTest extends TestCase
         $this->assertSame(ExamAttempt::STATUS_EXPIRED, $attempt->fresh()->status);
     }
 
+    public function test_offline_heartbeat_clears_the_last_ai_prediction_and_media_status(): void
+    {
+        $student = User::query()->where('identity_number', '2026001')->firstOrFail();
+        $exam = Exam::query()->where('code', 'DEMO-MAT-10')->firstOrFail();
+
+        $this->actingAs($student)->post(route('student.exams.start', $exam));
+
+        $attempt = ExamAttempt::query()
+            ->where('exam_id', $exam->id)
+            ->where('user_id', $student->id)
+            ->firstOrFail();
+        $attempt->update([
+            'camera_status' => ExamAttempt::CAMERA_READY,
+            'screen_share_status' => ExamAttempt::SCREEN_ACTIVE,
+            'face_detected' => true,
+            'face_count' => 1,
+            'bounding_box' => ['x' => 20, 'y' => 10, 'width' => 60, 'height' => 80],
+            'face_confidence' => 0.91,
+            'emotion_label' => 'happy',
+            'emotion_confidence' => 0.84,
+            'ai_captured_at' => now(),
+        ]);
+
+        $this->actingAs($student)
+            ->post(route('student.attempts.heartbeat', $attempt), [
+                'connection_status' => ExamAttempt::CONNECTION_OFFLINE,
+                'camera_status' => ExamAttempt::CAMERA_NOT_REQUESTED,
+                'screen_share_status' => ExamAttempt::SCREEN_STOPPED,
+            ])
+            ->assertOk()
+            ->assertJson([
+                'connection_status' => ExamAttempt::CONNECTION_OFFLINE,
+                'camera_status' => ExamAttempt::CAMERA_NOT_REQUESTED,
+                'screen_share_status' => ExamAttempt::SCREEN_STOPPED,
+            ]);
+
+        $attempt->refresh();
+        $this->assertFalse($attempt->face_detected);
+        $this->assertNull($attempt->bounding_box);
+        $this->assertNull($attempt->emotion_label);
+        $this->assertNull($attempt->ai_captured_at);
+    }
+
+    public function test_expired_attempt_applies_page_exit_media_statuses(): void
+    {
+        $student = User::query()->where('identity_number', '2026001')->firstOrFail();
+        $exam = Exam::query()->where('code', 'DEMO-MAT-10')->firstOrFail();
+
+        $this->actingAs($student)->post(route('student.exams.start', $exam));
+
+        $attempt = ExamAttempt::query()
+            ->where('exam_id', $exam->id)
+            ->where('user_id', $student->id)
+            ->firstOrFail();
+        $attempt->update([
+            'expires_at' => now()->subSecond(),
+            'camera_status' => ExamAttempt::CAMERA_READY,
+            'screen_share_status' => ExamAttempt::SCREEN_ACTIVE,
+            'face_detected' => true,
+            'bounding_box' => ['x' => 20, 'y' => 10, 'width' => 60, 'height' => 80],
+            'emotion_label' => 'happy',
+            'ai_captured_at' => now(),
+        ]);
+
+        $this->actingAs($student)
+            ->post(route('student.attempts.heartbeat', $attempt), [
+                'connection_status' => ExamAttempt::CONNECTION_OFFLINE,
+                'camera_status' => ExamAttempt::CAMERA_NOT_REQUESTED,
+                'screen_share_status' => ExamAttempt::SCREEN_STOPPED,
+            ])
+            ->assertOk()
+            ->assertJson([
+                'status' => ExamAttempt::STATUS_EXPIRED,
+                'connection_status' => ExamAttempt::CONNECTION_OFFLINE,
+                'camera_status' => ExamAttempt::CAMERA_NOT_REQUESTED,
+                'screen_share_status' => ExamAttempt::SCREEN_STOPPED,
+            ]);
+
+        $attempt->refresh();
+        $this->assertSame(ExamAttempt::STATUS_EXPIRED, $attempt->status);
+        $this->assertFalse($attempt->face_detected);
+        $this->assertNull($attempt->bounding_box);
+        $this->assertNull($attempt->emotion_label);
+    }
+
     public function test_student_only_sees_exams_within_active_schedule(): void
     {
         $student = User::query()->where('identity_number', '2026001')->firstOrFail();
@@ -175,5 +269,25 @@ class StudentExamFlowTest extends TestCase
             'identity_number' => '2026001',
             'password' => 'demo1234',
         ])->assertSessionHasErrors('exam_code');
+    }
+
+    public function test_student_exam_list_is_scoped_to_the_exam_code_used_for_login(): void
+    {
+        $student = User::query()->where('identity_number', '2026001')->firstOrFail();
+        $selectedExam = Exam::query()->where('code', 'DEMO-MAT-10')->firstOrFail();
+        $otherExam = Exam::query()->where('code', 'DEMO-INF-05')->firstOrFail();
+
+        $otherExam->update([
+            'status' => Exam::STATUS_PUBLISHED,
+            'starts_at' => now()->subMinute(),
+            'ends_at' => now()->addHour(),
+        ]);
+
+        $this->actingAs($student)
+            ->withSession(['active_exam_code' => $selectedExam->code])
+            ->get(route('student.exams.index'))
+            ->assertOk()
+            ->assertSee($selectedExam->code)
+            ->assertDontSee($otherExam->code);
     }
 }

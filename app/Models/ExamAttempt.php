@@ -19,6 +19,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'connection_status',
     'camera_status',
     'screen_share_status',
+    'face_detected',
+    'face_count',
+    'bounding_box',
+    'face_confidence',
+    'emotion_label',
+    'emotion_confidence',
+    'ai_model_key',
+    'ai_captured_at',
     'last_seen_at',
     'score',
     'is_demo',
@@ -66,6 +74,12 @@ class ExamAttempt extends Model
             'last_seen_at' => 'datetime',
             'current_question_number' => 'integer',
             'answered_count' => 'integer',
+            'face_detected' => 'boolean',
+            'face_count' => 'integer',
+            'bounding_box' => 'array',
+            'face_confidence' => 'float',
+            'emotion_confidence' => 'float',
+            'ai_captured_at' => 'datetime',
             'score' => 'decimal:2',
             'is_demo' => 'boolean',
         ];
@@ -119,19 +133,21 @@ class ExamAttempt extends Model
 
     public function effectiveConnectionStatus(): string
     {
-        if ($this->connection_status === self::CONNECTION_OFFLINE) {
+        if (
+            ! $this->isInProgress()
+            || $this->hasTimeExpired()
+            || $this->connection_status === self::CONNECTION_OFFLINE
+        ) {
+            return self::CONNECTION_OFFLINE;
+        }
+
+        $threshold = max(1, (int) config('examvision.exam.offline_threshold_seconds', 45));
+        if ($this->last_seen_at === null || $this->last_seen_at->lt(now()->subSeconds($threshold))) {
             return self::CONNECTION_OFFLINE;
         }
 
         if ($this->connection_status === self::CONNECTION_RECONNECTING) {
             return self::CONNECTION_RECONNECTING;
-        }
-
-        if ($this->isInProgress() && $this->last_seen_at !== null) {
-            $threshold = (int) config('examvision.exam.offline_threshold_seconds', 45);
-            if ($this->last_seen_at->lt(now()->subSeconds($threshold))) {
-                return self::CONNECTION_OFFLINE;
-            }
         }
 
         return $this->connection_status ?: self::CONNECTION_OFFLINE;

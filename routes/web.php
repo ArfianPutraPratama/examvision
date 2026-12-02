@@ -26,6 +26,7 @@ Route::middleware(['auth', 'role:student'])
     ->prefix('student')
     ->name('student.')
     ->group(function (): void {
+        Route::get('/', fn () => redirect()->route('student.exams.index'))->name('index');
         Route::get('/exams', [StudentExamController::class, 'index'])->name('exams.index');
         Route::get('/exams/{exam}/lobby', [StudentExamController::class, 'lobby'])->name('exams.lobby');
         Route::post('/exams/{exam}/start', [StudentExamController::class, 'start'])->name('exams.start');

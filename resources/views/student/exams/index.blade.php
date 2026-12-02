@@ -15,7 +15,7 @@
         </div>
 
         @if ($exams->isEmpty())
-            <div class="ev-card p-10 text-center">
+            <div class="ev-card p-6 text-center sm:p-10">
                 <p class="text-base font-semibold text-slate-800">Belum ada ujian yang sedang dibuka saat ini</p>
                 <p class="mt-1 text-sm text-slate-500">
                     @if (($upcomingCount ?? 0) > 0)
@@ -32,7 +32,7 @@
                         $attempt = $attemptsByExam->get($exam->id);
                         $isHighlighted = $highlightedExamCode && $highlightedExamCode === $exam->code;
                     @endphp
-                    <div class="ev-card flex flex-col justify-between p-6 {{ $isHighlighted ? 'border-blue-600 ring-2 ring-blue-600/15' : '' }}">
+                    <div class="ev-card flex flex-col justify-between p-4 sm:p-6 {{ $isHighlighted ? 'border-blue-600 ring-2 ring-blue-600/15' : '' }}">
                         <div>
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="ev-code-chip">{{ $exam->code }}</span>
@@ -62,7 +62,7 @@
                                 </p>
                             @endif
 
-                            <dl class="mt-4 grid grid-cols-3 gap-3 rounded-lg border border-slate-200/70 bg-slate-50/80 p-3 text-xs">
+                            <dl class="mt-4 grid grid-cols-1 gap-2 rounded-lg border border-slate-200/70 bg-slate-50/80 p-3 text-xs sm:grid-cols-3 sm:gap-3">
                                 <div>
                                     <dt class="text-slate-500">Durasi</dt>
                                     <dd class="mt-0.5 font-semibold text-slate-900">{{ $exam->duration_minutes }} Menit</dd>
@@ -80,13 +80,13 @@
                             </dl>
                         </div>
 
-                        <div class="mt-6 flex items-center justify-end gap-3">
+                        <div class="mt-6 flex justify-end">
                             @if ($attempt && $attempt->isInProgress())
-                                <a href="{{ route('student.attempts.show', $attempt) }}" class="ev-btn-primary py-2.5 text-sm">
+                                <a href="{{ route('student.attempts.show', $attempt) }}" class="ev-btn-primary w-full py-2.5 text-sm sm:w-auto">
                                     Lanjutkan Ujian
                                 </a>
                             @else
-                                <a href="{{ route('student.exams.lobby', $exam) }}" class="ev-btn-primary py-2.5 text-sm">
+                                <a href="{{ route('student.exams.lobby', $exam) }}" class="ev-btn-primary w-full py-2.5 text-sm sm:w-auto">
                                     Buka Lobby Ujian
                                 </a>
                             @endif

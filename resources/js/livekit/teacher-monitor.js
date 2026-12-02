@@ -6,6 +6,24 @@ function loadLivekit() {
     return livekitPromise;
 }
 
+if (typeof document !== 'undefined') {
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-preview-fullscreen]');
+        if (!button) return;
+
+        const preview = button.closest('[data-preview-container]');
+        if (!preview) return;
+
+        const action = document.fullscreenElement === preview
+            ? document.exitFullscreen()
+            : preview.requestFullscreen();
+
+        action.catch((error) => {
+            console.error('Unable to toggle the monitoring preview fullscreen mode.', error);
+        });
+    });
+}
+
 export function createTeacherMonitorController() {
     let room = null;
     let currentExamId = null;
@@ -64,7 +82,15 @@ export function createTeacherMonitorController() {
         videoEl.playsInline = true;
         videoEl.muted = true;
         videoEl.className = 'h-full w-full rounded-xl object-cover';
+        const previewStage = slot.closest('[data-preview-stage]');
+        const updatePreviewRatio = () => {
+            if (previewStage && videoEl.videoWidth && videoEl.videoHeight) {
+                previewStage.style.setProperty('--preview-ratio', `${videoEl.videoWidth / videoEl.videoHeight}`);
+            }
+        };
+        videoEl.addEventListener('loadedmetadata', updatePreviewRatio);
         slot.appendChild(videoEl);
+        updatePreviewRatio();
     };
 
     const clearSlot = (slot) => {

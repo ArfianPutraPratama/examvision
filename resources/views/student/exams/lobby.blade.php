@@ -1,6 +1,6 @@
 <x-layouts::student :title="'Lobby — ' . $exam->title">
     <div class="mx-auto max-w-4xl space-y-6">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
             <a href="{{ route('student.exams.index') }}" class="text-sm font-semibold text-slate-600 transition hover:text-blue-700">
                 &larr; Kembali ke Daftar Ujian
             </a>
@@ -86,7 +86,7 @@
                             </div>
                         </div>
 
-                        <div class="mt-3 flex items-center justify-between gap-2">
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
                             <span id="lobby-camera-badge" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                                 Kamera Nonaktif
                             </span>

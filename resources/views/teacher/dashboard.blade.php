@@ -1,4 +1,8 @@
 <x-layouts::teacher title="Dashboard Guru">
+    @php
+        $aiInferenceEnabled = (bool) config('examvision.ai_service.enabled');
+    @endphp
+
     <div class="space-y-6">
         <!-- Ringkasan Status Integrasi Sistem -->
         <div class="ev-card px-5 py-3.5">
@@ -18,17 +22,22 @@
                         {{ config('examvision.livekit.enabled') ? 'LiveKit SFU Aktif' : 'LiveKit Kamera Placeholder' }}
                     </span>
                     <span class="inline-flex items-center gap-1.5">
-                        <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
-                        AI Tahap 4 Belum Aktif
+                        <span class="h-1.5 w-1.5 rounded-full {{ $aiInferenceEnabled ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
+                        {{ $aiInferenceEnabled ? 'AI Inference Diaktifkan' : 'AI Inference Nonaktif' }}
                     </span>
                 </div>
             </div>
             <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
                 Data ujian, progres pengerjaan, nomor soal aktif, dan status koneksi tersimpan nyata di MySQL.
                 @if (config('examvision.livekit.enabled'))
-                    Streaming video kamera &amp; screen share LiveKit aktif; perkiraan ekspresi wajah AI (Tahap 4) masih berupa placeholder.
+                    Streaming video kamera &amp; screen share LiveKit aktif.
                 @else
-                    Video kamera dan screen share LiveKit (Tahap 3) serta perkiraan ekspresi wajah AI (Tahap 4) menggunakan placeholder DEMO.
+                    Video kamera dan screen share LiveKit menggunakan placeholder DEMO.
+                @endif
+                @if ($aiInferenceEnabled)
+                    Layanan inferensi ekspresi wajah diaktifkan; hasil prediksi ditampilkan sebagai informasi pendukung di monitoring.
+                @else
+                    Layanan inferensi AI nonaktif.
                 @endif
             </p>
         </div>

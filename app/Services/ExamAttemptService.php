@@ -37,6 +37,7 @@ class ExamAttemptService
 
                 $attempt->update([
                     'connection_status' => ExamAttempt::CONNECTION_ONLINE,
+                    'ai_model_key' => $attempt->ai_model_key ?? $exam->ai_model_key,
                     'last_seen_at' => now(),
                 ]);
 
@@ -68,6 +69,7 @@ class ExamAttemptService
                     'connection_status' => ExamAttempt::CONNECTION_ONLINE,
                     'camera_status' => ExamAttempt::CAMERA_NOT_REQUESTED,
                     'screen_share_status' => ExamAttempt::SCREEN_INACTIVE,
+                    'ai_model_key' => $exam->ai_model_key,
                     'last_seen_at' => $startedAt,
                     'is_demo' => $exam->is_demo || $student->is_demo,
                 ]
@@ -148,10 +150,6 @@ class ExamAttemptService
         ?string $cameraStatus = null,
         ?string $screenShareStatus = null
     ): ExamAttempt {
-        if ($attempt->hasTimeExpired()) {
-            return $this->finalize($attempt, ExamAttempt::STATUS_EXPIRED);
-        }
-
         $updates = ['last_seen_at' => now()];
 
         if ($questionNumber !== null && $questionNumber >= 1) {
@@ -183,6 +181,26 @@ class ExamAttemptService
             ExamAttempt::SCREEN_DEMO_PLACEHOLDER,
         ], true)) {
             $updates['screen_share_status'] = $screenShareStatus;
+        }
+
+        if (
+            $connectionStatus === ExamAttempt::CONNECTION_OFFLINE
+            || in_array($cameraStatus, [
+                ExamAttempt::CAMERA_NOT_REQUESTED,
+                ExamAttempt::CAMERA_DENIED,
+                ExamAttempt::CAMERA_ERROR,
+            ], true)
+        ) {
+            $updates = array_merge($updates, $this->clearedAiPredictionAttributes());
+        }
+
+        if ($attempt->hasTimeExpired()) {
+            $attempt = $this->finalize($attempt, ExamAttempt::STATUS_EXPIRED);
+            $updates['connection_status'] = ExamAttempt::CONNECTION_OFFLINE;
+            $updates = array_merge($updates, $this->clearedAiPredictionAttributes());
+            $attempt->update($updates);
+
+            return $attempt->fresh();
         }
 
         $attempt->update($updates);
@@ -226,10 +244,12 @@ class ExamAttemptService
 
             $locked->update([
                 'status' => $finalStatus,
+                'connection_status' => ExamAttempt::CONNECTION_OFFLINE,
                 'submitted_at' => now(),
                 'answered_count' => $answeredCount,
                 'score' => $score,
                 'last_seen_at' => now(),
+                ...$this->clearedAiPredictionAttributes(),
             ]);
 
             $this->recordEvent($locked, $locked->user, $finalStatus === ExamAttempt::STATUS_EXPIRED ? 'expired_auto_submit' : 'submit', [
@@ -249,5 +269,18 @@ class ExamAttemptService
             'payload' => $payload,
             'occurred_at' => now(),
         ]);
+    }
+
+    private function clearedAiPredictionAttributes(): array
+    {
+        return [
+            'face_detected' => false,
+            'face_count' => null,
+            'bounding_box' => null,
+            'face_confidence' => null,
+            'emotion_label' => null,
+            'emotion_confidence' => null,
+            'ai_captured_at' => null,
+        ];
     }
 }

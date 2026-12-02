@@ -10,6 +10,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 class MonitoringDashboard extends Component
@@ -27,14 +28,46 @@ class MonitoringDashboard extends Component
 
     public ?int $selectedStudentId = null;
 
+    public string $aiModelKey = 'vggface-fer2013';
+
     public function mount(?int $examId = null): void
     {
         $this->examId = $examId;
+        $this->aiModelKey = $this->resolveSelectedExam()?->ai_model_key
+            ?? (string) config('examvision.ai_service.default_model_key');
     }
 
-    public function updatedExamId(): void
+    public function selectExam(int $examId): void
     {
+        $exam = Exam::query()
+            ->where('teacher_id', auth()->id())
+            ->findOrFail($examId);
+        $this->authorize('monitor', $exam);
+
+        $this->examId = $exam->id;
         $this->selectedStudentId = null;
+        $this->aiModelKey = $exam->ai_model_key
+            ?? (string) config('examvision.ai_service.default_model_key');
+    }
+
+    public function updateAiModel(): void
+    {
+        $exam = $this->resolveSelectedExam();
+        if (! $exam) {
+            return;
+        }
+
+        $this->authorize('update', $exam);
+
+        $model = config("examvision.ai_service.models.{$this->aiModelKey}");
+        if (! $model || ! $model['available']) {
+            $this->addError('aiModelKey', 'Model ini belum tersedia untuk digunakan.');
+
+            return;
+        }
+
+        $exam->update(['ai_model_key' => $this->aiModelKey]);
+        $this->resetErrorBag('aiModelKey');
     }
 
     public function setFilter(string $filter): void
@@ -77,9 +110,12 @@ class MonitoringDashboard extends Component
         $this->selectedStudentId = null;
     }
 
-    public function refreshMonitoring(): void
+    #[On('exam-monitoring-updated')]
+    public function refreshMonitoring(?int $examId = null): void
     {
-        // Triggered by wire:poll.5s to keep participant state fresh in Stage 1.
+        if ($examId !== null && $examId !== $this->examId) {
+            return;
+        }
     }
 
     public function render(): View
@@ -130,10 +166,31 @@ class MonitoringDashboard extends Component
             /** @var ExamAttempt|null $attempt */
             $attempt = $attemptsByUser->get($student->id);
             $connectionStatus = $attempt ? $attempt->effectiveConnectionStatus() : ExamAttempt::CONNECTION_OFFLINE;
-            $cameraStatus = $attempt?->camera_status ?? ExamAttempt::CAMERA_NOT_REQUESTED;
-            $screenStatus = $attempt?->screen_share_status ?? ExamAttempt::SCREEN_INACTIVE;
+            $mediaIsAvailable = $attempt
+                && $attempt->isInProgress()
+                && ! $attempt->hasTimeExpired()
+                && $connectionStatus === ExamAttempt::CONNECTION_ONLINE;
+            $storedCameraStatus = $attempt?->camera_status ?? ExamAttempt::CAMERA_NOT_REQUESTED;
+            $cameraStatus = $mediaIsAvailable
+                ? $storedCameraStatus
+                : (in_array($storedCameraStatus, [ExamAttempt::CAMERA_DENIED, ExamAttempt::CAMERA_ERROR], true)
+                    ? $storedCameraStatus
+                    : ExamAttempt::CAMERA_NOT_REQUESTED);
+            $screenStatus = $mediaIsAvailable
+                ? ($attempt?->screen_share_status ?? ExamAttempt::SCREEN_INACTIVE)
+                : ($attempt ? ExamAttempt::SCREEN_STOPPED : ExamAttempt::SCREEN_INACTIVE);
             $answeredCount = $attempt?->answered_count ?? 0;
             $progressPercent = $totalQuestions > 0 ? (int) round(($answeredCount / $totalQuestions) * 100) : 0;
+            $predictionIsCurrent = $attempt
+                && $attempt->isInProgress()
+                && ! $attempt->hasTimeExpired()
+                && $connectionStatus === ExamAttempt::CONNECTION_ONLINE
+                && $cameraStatus === ExamAttempt::CAMERA_READY
+                && $attempt->ai_captured_at !== null
+                && $attempt->ai_captured_at->gte(now()->subSeconds(max(
+                    1,
+                    (int) config('examvision.exam.offline_threshold_seconds', 45)
+                )));
 
             return [
                 'student' => $student,
@@ -151,6 +208,14 @@ class MonitoringDashboard extends Component
                 'is_screen_active' => $screenStatus === ExamAttempt::SCREEN_ACTIVE,
                 'is_disconnected' => $attempt && $attempt->isInProgress() && in_array($connectionStatus, [ExamAttempt::CONNECTION_OFFLINE, ExamAttempt::CONNECTION_RECONNECTING], true),
                 'is_online' => $attempt && $connectionStatus === ExamAttempt::CONNECTION_ONLINE,
+                'face_detected' => $predictionIsCurrent && (bool) $attempt->face_detected,
+                'face_count' => $predictionIsCurrent ? $attempt->face_count : null,
+                'bounding_box' => $predictionIsCurrent ? $attempt->bounding_box : null,
+                'face_confidence' => $predictionIsCurrent ? $attempt->face_confidence : null,
+                'emotion' => $predictionIsCurrent ? $attempt->emotion_label : null,
+                'emotion_confidence' => $predictionIsCurrent ? $attempt->emotion_confidence : null,
+                'ai_model_key' => $attempt?->ai_model_key,
+                'ai_captured_at' => $predictionIsCurrent ? $attempt->ai_captured_at : null,
             ];
         });
 
@@ -159,6 +224,8 @@ class MonitoringDashboard extends Component
             'online' => $allParticipants->where('is_online', true)->count(),
             'in_progress' => $allParticipants->where('attempt_status', ExamAttempt::STATUS_IN_PROGRESS)->count(),
             'offline' => $allParticipants->where('is_disconnected', true)->count(),
+            'offline_or_not_started' => $allParticipants->filter(fn (array $row): bool => $row['is_disconnected']
+                || $row['attempt_status'] === ExamAttempt::STATUS_NOT_STARTED)->count(),
             'camera_issue' => $allParticipants->where('has_camera_issue', true)->count(),
             'screen_active' => $allParticipants->where('is_screen_active', true)->count(),
         ];

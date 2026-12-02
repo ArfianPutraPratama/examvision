@@ -28,6 +28,9 @@
                     attemptId: @js($attempt->id),
                     heartbeatUrl: @js(route('student.attempts.heartbeat', $attempt)),
                     tokenUrl: @js(route('api.livekit.token')),
+                    aiFrameUrl: @js(route('api.student.attempts.ai.frame', $attempt)),
+                    aiEnabled: @js((bool) config('examvision.ai_service.enabled')),
+                    aiSampleIntervalSeconds: @js((int) config('examvision.ai_service.sample_interval_seconds', 5)),
                     livekitEnabled: @js((bool) config('examvision.livekit.enabled')),
                     autoStartIfReady: @js($cameraPlaceholderStatus === \App\Models\ExamAttempt::CAMERA_READY),
                     videoElId: 'student-camera-video',
@@ -45,7 +48,7 @@
 
     @if ($attempt->isFinished())
         <!-- Ringkasan Selesai Ujian -->
-        <div class="ev-card mx-auto max-w-2xl p-8">
+        <div class="ev-card mx-auto max-w-2xl p-5 sm:p-8">
             <div class="flex items-center justify-between gap-3">
                 <span class="ev-code-chip">{{ $exam->code }}</span>
                 @if ($exam->is_demo)
@@ -82,7 +85,7 @@
             @endif
 
             <div class="mt-6 flex justify-end">
-                <a href="{{ route('student.exams.index') }}" class="ev-btn-primary py-2.5 text-sm">
+                <a href="{{ route('student.exams.index') }}" class="ev-btn-primary w-full py-2.5 text-sm sm:w-auto">
                     Kembali ke Daftar Ujian
                 </a>
             </div>
@@ -100,8 +103,8 @@
         @endif
 
         <!-- Bar Atas Info Ujian + Timer + Kamera Kanan Atas -->
-        <div class="ev-card px-5 py-3.5">
-            <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="ev-card px-4 py-4 sm:px-5 sm:py-3.5">
+            <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="ev-code-chip">{{ $exam->code }}</span>
@@ -125,30 +128,34 @@
                         </span>
                     </div>
                     <p wire:ignore id="student-camera-hint" class="mt-1.5 text-[11px] leading-relaxed text-slate-500">
-                        @if (config('examvision.livekit.enabled'))
-                            Kamera &amp; berbagi layar memiliki indikator aktif yang terlihat.
+                        @if (config('examvision.ai_service.enabled'))
+                            Saat Anda mengaktifkan kamera, sampel gambar berkala ({{ config('examvision.ai_service.sample_interval_seconds', 5) }} detik) dikirim untuk perkiraan ekspresi dan tidak disimpan. Kamera dan berbagi layar memiliki indikator aktif; Anda dapat menghentikannya kapan saja.
+                        @elseif (config('examvision.livekit.enabled'))
+                            Kamera &amp; berbagi layar hanya aktif setelah izin browser dan memiliki indikator aktif.
                         @else
-                            Kamera browser dapat dinyalakan secara lokal (LIVEKIT_ENABLED=false).
+                            Kamera hanya aktif setelah izin browser. Berbagi layar memerlukan tindakan dan izin browser.
                         @endif
                     </p>
                 </div>
 
                 <!-- Kanan Atas: Status Koneksi, Sisa Waktu, & Kotak Kamera Siswa -->
-                <div class="flex flex-wrap items-center gap-3">
-                    <div x-show="browserOnline">
-                        <x-status-pill variant="online" label="Online" />
-                    </div>
-                    <div x-show="!browserOnline" x-cloak>
-                        <x-status-pill variant="offline" label="Terputus" />
-                    </div>
+                <div class="flex w-full flex-col gap-3 border-t border-slate-200 pt-3 md:w-auto md:flex-row md:items-center md:gap-3 md:border-t-0 md:pt-0">
+                    <div class="flex items-center justify-between gap-3 md:justify-start">
+                        <div x-show="browserOnline">
+                            <x-status-pill variant="online" label="Online" />
+                        </div>
+                        <div x-show="!browserOnline" x-cloak>
+                            <x-status-pill variant="offline" label="Terputus" />
+                        </div>
 
-                    <div class="rounded-lg border border-blue-200 bg-[#0f1b3d] px-3.5 py-2 text-right text-white">
-                        <p class="text-[10px] font-medium uppercase tracking-wider text-blue-200">Sisa Waktu</p>
-                        <p class="font-mono text-lg font-bold tabular-nums" x-text="formattedTime">{{ $attempt->formattedRemainingTime() }}</p>
+                        <div class="rounded-lg border border-blue-200 bg-[#0f1b3d] px-3.5 py-2 text-right text-white">
+                            <p class="text-[10px] font-medium uppercase tracking-wider text-blue-200">Sisa Waktu</p>
+                            <p class="font-mono text-lg font-bold tabular-nums" x-text="formattedTime">{{ $attempt->formattedRemainingTime() }}</p>
+                        </div>
                     </div>
 
                     <!-- Kotak Kamera & Kontrol Layar di Kanan Atas -->
-                    <div class="flex items-center gap-2.5 border-l border-slate-200 pl-3">
+                    <div class="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-2.5 md:flex md:border-l md:border-slate-200 md:pl-3">
                         <div wire:ignore class="w-24 shrink-0 overflow-hidden rounded-lg border border-slate-300 bg-[#0f172a] sm:w-28">
                             <div class="relative aspect-4/3 w-full">
                                 <video id="student-camera-video" class="hidden h-full w-full object-cover" autoplay playsinline muted></video>
@@ -159,7 +166,7 @@
                             </div>
                         </div>
 
-                        <div wire:ignore class="flex w-36 flex-col gap-1">
+                        <div wire:ignore class="flex w-full min-w-0 flex-col gap-1 md:w-36">
                             <span id="student-camera-badge" data-compact="1" class="inline-flex items-center justify-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 whitespace-nowrap">
                                 @if ($cameraPlaceholderStatus === \App\Models\ExamAttempt::CAMERA_READY)
                                     Kamera Siap
@@ -203,7 +210,7 @@
             <!-- Area Soal Utama -->
             <section class="ev-card p-6 lg:col-span-8 sm:p-7">
                 @if ($currentQuestion)
-                    <div class="flex items-center justify-between border-b border-slate-200/80 pb-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-4">
                         <div class="flex items-center gap-2.5">
                             <span class="rounded-lg bg-blue-700 px-3 py-1 text-xs font-semibold text-white">
                                 Soal {{ $currentQuestion->sort_order }} dari {{ $totalQuestions }}
@@ -318,11 +325,11 @@
                         Setelah dikumpulkan, jawaban tidak dapat diubah lagi.
                     </p>
 
-                    <div class="mt-6 flex items-center justify-end gap-3">
-                        <button type="button" wire:click="closeSubmitModal" class="ev-btn-secondary py-2 text-sm">
+                    <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
+                        <button type="button" wire:click="closeSubmitModal" class="ev-btn-secondary w-full py-2 text-sm sm:w-auto">
                             Kembali Mengerjakan
                         </button>
-                        <button type="button" wire:click="submitExam" class="ev-btn-primary py-2 text-sm">
+                        <button type="button" wire:click="submitExam" class="ev-btn-primary w-full py-2 text-sm sm:w-auto">
                             Ya, Kumpulkan Ujian
                         </button>
                     </div>

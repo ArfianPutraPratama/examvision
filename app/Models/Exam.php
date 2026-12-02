@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'status',
     'allow_teacher_answer_key',
     'show_score_after_submit',
+    'ai_model_key',
     'is_demo',
 ])]
 class Exam extends Model
@@ -38,6 +39,7 @@ class Exam extends Model
             'duration_minutes' => 'integer',
             'allow_teacher_answer_key' => 'boolean',
             'show_score_after_submit' => 'boolean',
+            'ai_model_key' => 'string',
             'is_demo' => 'boolean',
         ];
     }

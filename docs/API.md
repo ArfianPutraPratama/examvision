@@ -29,10 +29,14 @@
 
 ## 2. Route API & Integrasi Tahap Berikutnya (`routes/api.php`)
 
-- `POST /api/livekit/token` *(Tahap 3 — Terproteksi `auth:web` / session)*:
-  Mengembalikan status `501` terstruktur saat `LIVEKIT_ENABLED=false` (Tahap 1). Pada Tahap 3 akan menerbitkan JWT token LiveKit terbatas berdasarkan `user_id`, `role`, dan `exam_id`.
-- `POST /api/internal/ai/predictions` *(Tahap 4 — Terproteksi header `X-ExamVision-Service-Secret`)*:
-  Menerima payload metadata hasil inferensi ekspresi wajah (`exam_attempt_id`, `predicted_label`, `confidence`, `face_detected`, `captured_at`) saat `AI_SERVICE_ENABLED=true`. Tidak pernah menerima file video mentah.
+- `POST /api/livekit/token` *(Terproteksi `auth:web` / session)*:
+  Menerbitkan JWT LiveKit terbatas berdasarkan `user_id`, `role`, dan `exam_id`; siswa dapat publish, guru hanya subscribe.
+- `POST /api/student/attempts/{attempt}/ai/frame` *(siswa terautentikasi, izin attempt, throttled)*:
+  Mengirim sampel JPEG/PNG ke FastAPI internal. Laravel tidak menyimpan frame, hanya metadata prediksi terbaru di `exam_attempts`.
+## 4. Realtime
+
+- `private-exam.{examId}.monitoring` hanya untuk guru pemilik ujian; Reverb/Echo menerima status attempt dan metadata prediksi, bukan frame/video.
+- Detail endpoint FastAPI (`/health`, `/models`, `/predict-frame`) serta aturan sampling ada di [AI_SERVICE.md](AI_SERVICE.md).
 
 ## 3. Channel Reverb (`routes/channels.php`)
 

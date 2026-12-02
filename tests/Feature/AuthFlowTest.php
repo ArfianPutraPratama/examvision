@@ -23,9 +23,31 @@ class AuthFlowTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('ExamVision');
-        $response->assertSee('DEMO TAHAP 1');
+        $response->assertSee('Mode demo aktif');
         $response->assertSee('Masuk Siswa');
         $response->assertSee('Masuk Guru');
+    }
+
+    public function test_layout_exposes_the_runtime_reverb_app_key(): void
+    {
+        config(['broadcasting.connections.reverb.key' => 'runtime-reverb-key']);
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('<meta name="reverb-app-key" content="runtime-reverb-key">', false);
+    }
+
+    public function test_demo_credentials_are_not_rendered_when_demo_mode_is_disabled(): void
+    {
+        config(['examvision.demo_mode' => false]);
+
+        $response = $this->get(route('login'));
+
+        $response->assertOk();
+        $response->assertDontSee('Mode demo aktif');
+        $response->assertDontSee('fillDemoStudent');
+        $response->assertDontSee('demo1234');
+        $response->assertDontSee('DEMO-MAT-10');
     }
 
     public function test_student_can_login_with_valid_exam_code_and_credentials(): void
