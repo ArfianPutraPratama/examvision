@@ -6,7 +6,7 @@
       "name": "VGG-Face FER2013",
       "dataset": "FER2013",
       "enabled": true,
-      "model_path": "models/fer2013/best_vggface_fer2013_notta.keras",
+      "model_path": "models/fer2013/best_vggface_fer2013_notta.onnx",
       "config_path": "config/config.json",
       "class_names_path": "config/class_names.json"
     },

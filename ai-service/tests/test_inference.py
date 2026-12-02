@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from main import InferenceEngine, app
+from main import InferenceEngine, OnnxEmotionModel, YuNetFaceDetector, app
 
 
 class FakeDetector:
@@ -220,3 +220,48 @@ def test_preprocessing_keeps_configured_shape_dtype_and_bgr_mean(test_engine):
     assert tensor.shape == (1, 224, 224, 3)
     assert tensor.dtype == np.float32
     np.testing.assert_allclose(tensor[0, 0, 0], expected, atol=1e-4)
+
+
+def test_yunet_detector_and_onnx_wrapper_map_opencv_outputs(monkeypatch, tmp_path):
+    class FakeCvNet:
+        def __init__(self):
+            self.last_input_shape = None
+
+        def setInput(self, tensor):
+            self.last_input_shape = tensor.shape
+
+        def forward(self):
+            return np.asarray([[0.05, 0.05, 0.1, 0.5, 0.1, 0.1, 0.1]], dtype=np.float32)
+
+    class FakeYuNet:
+        def __init__(self):
+            self.sizes = []
+
+        def setInputSize(self, size):
+            self.sizes.append(size)
+
+        def detect(self, _frame):
+            return 1, np.asarray(
+                [[12.4, 18.6, 40.2, 49.8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.89]],
+                dtype=np.float32,
+            )
+
+    fake_yunet = FakeYuNet()
+    monkeypatch.setattr(cv2.FaceDetectorYN, "create", lambda *_args, **_kwargs: fake_yunet)
+
+    detector = YuNetFaceDetector(tmp_path / "yunet.onnx", score_threshold=0.5)
+    result = detector.detect_for_video(np.zeros((180, 240, 3), dtype=np.uint8), 10)
+
+    assert fake_yunet.sizes == [(240, 180)]
+    assert len(result.detections) == 1
+    assert result.detections[0].categories[0].score == pytest.approx(0.89)
+    assert result.detections[0].bounding_box.origin_x == 12
+    assert result.detections[0].bounding_box.origin_y == 19
+    assert result.detections[0].bounding_box.width == 40
+    assert result.detections[0].bounding_box.height == 50
+
+    net = FakeCvNet()
+    wrapper = OnnxEmotionModel(net)
+    output = wrapper(np.zeros((1, 224, 224, 3), dtype=np.float32), training=False)
+    assert net.last_input_shape == (1, 224, 224, 3)
+    assert output.shape == (1, 7)

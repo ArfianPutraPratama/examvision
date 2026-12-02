@@ -11,8 +11,8 @@ Deployment ini hanya menyiapkan image; workflow **tidak** mengubah server atau m
 
   ```text
   /DATA/AppData/examvision/models/
-  ├── fer2013/best_vggface_fer2013_notta.keras
-  └── face_detector/blaze_face_short_range.tflite
+  ├── fer2013/best_vggface_fer2013_notta.onnx
+  └── face_detector/face_detection_yunet_2023mar.onnx
   ```
 
 - AI dan MySQL tidak mempublikasikan port ke host. Web hanya bind ke loopback; LiveKit API juga hanya bind ke loopback. Port ICE LiveKit hanya bind ke IPv4 Tailscale.

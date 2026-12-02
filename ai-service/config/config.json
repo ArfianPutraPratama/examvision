@@ -1,6 +1,6 @@
 {
     "model_name": "VGG-Face FER2013",
-    "model_filename": "best_vggface_fer2013_notta.keras",
+    "model_filename": "best_vggface_fer2013_notta.onnx",
     "model_input_shape": [
         224,
         224,
@@ -14,8 +14,8 @@
     ],
     "source_color_space": "grayscale",
     "inference_face_crop": {
-        "detector": "MediaPipe Tasks Face Detector / BlazeFace Short Range",
-        "detector_model_filename": "blaze_face_short_range.tflite",
+        "detector": "OpenCV FaceDetectorYN (YuNet ONNX)",
+        "detector_model_filename": "face_detection_yunet_2023mar.onnx",
         "minimum_detection_confidence": 0.5,
         "crop_padding_ratio": 0.08,
         "resize_crop_to_source_size": [

@@ -7,16 +7,13 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import cv2
-import mediapipe as mp
 import numpy as np
-import tensorflow as tf
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from mediapipe.tasks.python import vision
-from mediapipe.tasks.python.core.base_options import BaseOptions
 
 
 ROOT = Path(__file__).resolve().parent
@@ -31,6 +28,62 @@ MAX_FRAME_EDGE = 1920
 def read_json(path: Path) -> dict[str, Any]:
     with path.open(encoding="utf-8") as file:
         return json.load(file)
+
+
+class OnnxEmotionModel:
+    """Thread-safe wrapper around an OpenCV DNN ONNX network."""
+
+    def __init__(self, net: cv2.dnn.Net) -> None:
+        self._net = net
+        self._lock = threading.Lock()
+
+    def __call__(self, tensor: np.ndarray, training: bool = False) -> np.ndarray:
+        with self._lock:
+            self._net.setInput(tensor)
+            return self._net.forward()
+
+
+class YuNetFaceDetector:
+    """OpenCV YuNet face detector adapter matching the engine detector contract."""
+
+    def __init__(self, model_path: Path, score_threshold: float) -> None:
+        self._input_size = (320, 240)
+        self._detector = cv2.FaceDetectorYN.create(
+            str(model_path),
+            "",
+            self._input_size,
+            score_threshold=score_threshold,
+            nms_threshold=0.3,
+            top_k=5000,
+        )
+
+    def detect_for_video(self, frame_bgr: np.ndarray, _timestamp_ms: int) -> SimpleNamespace:
+        height, width = frame_bgr.shape[:2]
+        size = (width, height)
+        if size != self._input_size:
+            self._detector.setInputSize(size)
+            self._input_size = size
+
+        _, faces = self._detector.detect(frame_bgr)
+        detections = []
+        if faces is not None:
+            for face in faces:
+                x, y, w, h = (int(round(float(val))) for val in face[:4])
+                detections.append(
+                    SimpleNamespace(
+                        categories=[SimpleNamespace(score=float(face[-1]))],
+                        bounding_box=SimpleNamespace(
+                            origin_x=x,
+                            origin_y=y,
+                            width=w,
+                            height=h,
+                        ),
+                    )
+                )
+        return SimpleNamespace(detections=detections)
+
+    def close(self) -> None:
+        pass
 
 
 class ModelRegistry:
@@ -93,17 +146,15 @@ class ModelRegistry:
             if model_config["preprocessing"]["input_dtype"] != "float32":
                 raise ValueError("This inference pipeline requires float32 model inputs.")
 
-            model = tf.keras.models.load_model(paths["model"], compile=False)
+            net = cv2.dnn.readNetFromONNX(str(paths["model"]))
             expected_shape = tuple(model_config["model_input_shape"])
-            actual_shape = tuple(model.input_shape[1:])
-            if actual_shape != expected_shape:
-                raise ValueError(
-                    f"Model input shape {actual_shape} does not match configured {expected_shape}."
-                )
-            if int(model.output_shape[-1]) != len(class_names):
+            sample_input = np.zeros((1, *expected_shape), dtype=np.float32)
+            net.setInput(sample_input)
+            sample_output = net.forward()
+            if int(sample_output.shape[-1]) != len(class_names):
                 raise ValueError("Model output count does not match the configured class list.")
 
-            loaded = (model, model_config, class_names)
+            loaded = (OnnxEmotionModel(net), model_config, class_names)
             self._models[model_key] = loaded
             return loaded
 
@@ -129,10 +180,14 @@ class InferenceEngine:
         return self._initialized
 
     def initialize(self) -> None:
-        detector_path = MODEL_DIR / "face_detector" / "blaze_face_short_range.tflite"
+        _, model_config, _ = self.registry.get(self.registry.registry["default_model_key"])
+        detector_filename = model_config["inference_face_crop"].get(
+            "detector_model_filename",
+            "face_detection_yunet_2023mar.onnx",
+        )
+        detector_path = MODEL_DIR / "face_detector" / detector_filename
         if not detector_path.is_file():
-            raise FileNotFoundError(f"MediaPipe detector model is missing: {detector_path}")
-        self.registry.get(self.registry.registry["default_model_key"])
+            raise FileNotFoundError(f"Face detector model is missing: {detector_path}")
         self._initialized = True
 
     def health(self) -> dict[str, Any]:
@@ -145,16 +200,18 @@ class InferenceEngine:
 
     def _create_detector(self, model_config: dict[str, Any]) -> Any:
         detector_config = model_config["inference_face_crop"]
-        detector_path = MODEL_DIR / "face_detector" / "blaze_face_short_range.tflite"
-        if not detector_path.is_file():
-            raise FileNotFoundError(f"MediaPipe detector model is missing: {detector_path}")
-
-        options = vision.FaceDetectorOptions(
-            base_options=BaseOptions(model_asset_path=str(detector_path)),
-            running_mode=vision.RunningMode.VIDEO,
-            min_detection_confidence=float(detector_config["minimum_detection_confidence"]),
+        detector_filename = detector_config.get(
+            "detector_model_filename",
+            "face_detection_yunet_2023mar.onnx",
         )
-        return vision.FaceDetector.create_from_options(options)
+        detector_path = MODEL_DIR / "face_detector" / detector_filename
+        if not detector_path.is_file():
+            raise FileNotFoundError(f"Face detector model is missing: {detector_path}")
+
+        return YuNetFaceDetector(
+            detector_path,
+            score_threshold=float(detector_config["minimum_detection_confidence"]),
+        )
 
     def _session(self, stream_id: str, model_key: str, model_config: dict[str, Any]) -> VideoSession:
         now = time.monotonic()
@@ -236,9 +293,7 @@ class InferenceEngine:
                 raise ValueError("timestamp_ms must increase for every frame in a video stream.")
             session.last_timestamp_ms = timestamp_ms
 
-            rgb_frame = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
-            detections = session.detector.detect_for_video(mp_image, timestamp_ms).detections
+            detections = session.detector.detect_for_video(frame_bgr, timestamp_ms).detections
 
         height, width = frame_bgr.shape[:2]
         candidates = [item for item in detections if item.categories]
