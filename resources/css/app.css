@@ -1,0 +1,91 @@
+@import '@fontsource/poppins/latin-400.css';
+@import '@fontsource/poppins/latin-500.css';
+@import '@fontsource/poppins/latin-600.css';
+@import '@fontsource/poppins/latin-700.css';
+@import '@fontsource/poppins/latin-800.css';
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../vendor/livewire/livewire/src/Features/SupportPagination/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+    --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-mono: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+    --color-brand-950: #0f1b3d;
+    --color-brand-900: #172554;
+    --color-brand-800: #1e3a8a;
+    --color-brand-700: #1d4ed8;
+    --color-brand-600: #2563eb;
+    --color-brand-100: #dbeafe;
+    --color-brand-50: #eff6ff;
+}
+
+@layer base {
+    html,
+    body {
+        font-family: var(--font-sans);
+    }
+
+    body {
+        background-color: #f6f7f9;
+        @apply text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900;
+    }
+
+    button,
+    input,
+    select,
+    textarea,
+    code,
+    pre {
+        font-family: inherit;
+    }
+}
+
+@layer components {
+    .ev-card {
+        @apply rounded-xl border border-slate-200/90 bg-white;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .ev-input {
+        @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none;
+    }
+
+    .ev-input-sm {
+        @apply rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none;
+    }
+
+    .ev-btn-primary {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-800 active:bg-blue-900 focus:ring-2 focus:ring-blue-600/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .ev-btn-secondary {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 focus:ring-2 focus:ring-slate-500/15 focus:outline-none;
+    }
+
+    .ev-btn-warning {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100;
+    }
+
+    .ev-btn-danger {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100;
+    }
+
+    .ev-code-chip {
+        @apply inline-flex items-center rounded-md border border-slate-200 bg-slate-100/80 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-slate-700;
+    }
+}
+
+.font-mono {
+    font-variant-numeric: tabular-nums;
+}
+
+.ev-bg-dots {
+    background-color: #f4f6fa;
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 22px 22px;
+}
