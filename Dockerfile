@@ -1,6 +1,6 @@
 FROM composer:2 AS composer-bin
 
-FROM php:8.3-cli-bookworm AS vendor
+FROM php:8.4-cli-bookworm AS vendor
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libicu-dev libzip-dev unzip \
@@ -35,7 +35,7 @@ COPY --from=vendor /var/www/html/vendor ./vendor
 COPY --from=vendor /var/www/html/public ./public
 RUN npm run build
 
-FROM php:8.3-fpm-bookworm AS app
+FROM php:8.4-fpm-bookworm AS app
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libicu-dev libzip-dev \
