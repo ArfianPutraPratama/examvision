@@ -124,6 +124,7 @@ class AiMonitoringIntegrationTest extends TestCase
     {
         $teacher = User::query()->where('email', 'guru@demo.examvision.local')->firstOrFail();
         $exam = Exam::query()->where('code', 'DEMO-MAT-10')->firstOrFail();
+        config(['examvision.ai_service.models.vggface-rafdb.available' => false]);
 
         Livewire::actingAs($teacher)
             ->test(MonitoringDashboard::class, ['examId' => $exam->id])
@@ -132,5 +133,20 @@ class AiMonitoringIntegrationTest extends TestCase
             ->assertHasErrors('aiModelKey');
 
         $this->assertSame('vggface-fer2013', $exam->fresh()->ai_model_key);
+    }
+
+    public function test_teacher_can_select_balanced_rafdb_for_an_exam(): void
+    {
+        $teacher = User::query()->where('email', 'guru@demo.examvision.local')->firstOrFail();
+        $exam = Exam::query()->where('code', 'DEMO-MAT-10')->firstOrFail();
+
+        Livewire::actingAs($teacher)
+            ->test(MonitoringDashboard::class, ['examId' => $exam->id])
+            ->assertSee('VGG-Face Balanced RAF-DB')
+            ->set('aiModelKey', 'vggface-rafdb')
+            ->call('updateAiModel')
+            ->assertHasNoErrors('aiModelKey');
+
+        $this->assertSame('vggface-rafdb', $exam->fresh()->ai_model_key);
     }
 }

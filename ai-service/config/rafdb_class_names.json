@@ -1,0 +1,41 @@
+{
+    "dataset": "Balanced RAF-DB Kaggle",
+    "dataset_handle": "dollyprajapati182/balanced-raf-db-dataset-7575-grayscale",
+    "model": "VGG-Face VGG16 + 7-class classification head",
+    "class_names": [
+        "angry",
+        "disgust",
+        "fear",
+        "happy",
+        "sad",
+        "surprise",
+        "neutral"
+    ],
+    "class_labels": {
+        "angry": "Angry (Marah)",
+        "disgust": "Disgust (Jijik)",
+        "fear": "Fear (Takut)",
+        "happy": "Happy (Senang)",
+        "sad": "Sad (Sedih)",
+        "surprise": "Surprise (Terkejut)",
+        "neutral": "Neutral (Netral)"
+    },
+    "class_to_index": {
+        "angry": 0,
+        "disgust": 1,
+        "fear": 2,
+        "happy": 3,
+        "sad": 4,
+        "surprise": 5,
+        "neutral": 6
+    },
+    "index_to_class": {
+        "0": "angry",
+        "1": "disgust",
+        "2": "fear",
+        "3": "happy",
+        "4": "sad",
+        "5": "surprise",
+        "6": "neutral"
+    }
+}

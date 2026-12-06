@@ -34,9 +34,9 @@ return [
                 'available' => true,
             ],
             'vggface-rafdb' => [
-                'name' => 'VGG-Face RAF-DB',
-                'dataset' => 'RAF-DB',
-                'available' => false,
+                'name' => 'VGG-Face Balanced RAF-DB',
+                'dataset' => 'Balanced RAF-DB',
+                'available' => true,
             ],
         ],
         'class_names' => [

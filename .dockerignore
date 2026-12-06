@@ -19,6 +19,7 @@ ai-service/models
 ai-service/.venv*
 ai-service/.pytest_cache
 ai-service/**/__pycache__
+/model Ai
 tests
 docs
 *.log

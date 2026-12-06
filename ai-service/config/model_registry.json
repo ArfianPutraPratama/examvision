@@ -12,10 +12,10 @@
     },
     {
       "key": "vggface-rafdb",
-      "name": "VGG-Face RAF-DB",
-      "dataset": "RAF-DB",
-      "enabled": false,
-      "model_path": "models/rafdb/best_vggface_rafdb.keras",
+      "name": "VGG-Face Balanced RAF-DB",
+      "dataset": "Balanced RAF-DB",
+      "enabled": true,
+      "model_path": "models/rafdb/best_vggface_balanced_rafdb.keras",
       "config_path": "config/rafdb_config.json",
       "class_names_path": "config/rafdb_class_names.json"
     }

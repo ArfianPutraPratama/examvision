@@ -163,7 +163,7 @@
     </div>
 
     <!-- Area Grid + Panel Detail Fokus -->
-    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <!-- Grid Peserta -->
         <div class="{{ $focusedParticipant ? 'lg:col-span-6' : 'lg:col-span-12' }}">
             @if (! $exam)

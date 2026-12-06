@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import cv2
 import numpy as np
@@ -10,7 +12,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from main import InferenceEngine, OnnxEmotionModel, YuNetFaceDetector, app
+from main import InferenceEngine, ModelRegistry, OnnxEmotionModel, YuNetFaceDetector, app
 
 
 class FakeDetector:
@@ -220,6 +222,96 @@ def test_preprocessing_keeps_configured_shape_dtype_and_bgr_mean(test_engine):
     assert tensor.shape == (1, 224, 224, 3)
     assert tensor.dtype == np.float32
     np.testing.assert_allclose(tensor[0, 0, 0], expected, atol=1e-4)
+
+
+def test_rafdb_preprocessing_uses_one_configured_bilinear_resize(test_engine, monkeypatch):
+    model_config = {
+        "face_detection": {"crop_padding_ratio": 0.08},
+        "preprocessing": {
+            "inference_grayscale": True,
+            "resize_size": [224, 224],
+            "resize_method": "OpenCV INTER_LINEAR",
+            "channel_order_before_mean_subtraction": "BGR",
+            "vggface_mean_bgr": [93.594, 104.7624, 129.1863],
+            "input_dtype": "float32",
+        },
+    }
+    resize_calls = []
+    original_resize = cv2.resize
+
+    def track_resize(image, size, interpolation):
+        resize_calls.append(size)
+        return original_resize(image, size, interpolation=interpolation)
+
+    monkeypatch.setattr(cv2, "resize", track_resize)
+    tensor = test_engine._preprocess(
+        np.full((80, 80, 3), (100, 150, 200), dtype=np.uint8),
+        {"x": 10, "y": 10, "width": 40, "height": 40},
+        model_config,
+    )
+
+    assert resize_calls == [(224, 224)]
+    assert tensor.shape == (1, 224, 224, 3)
+    assert tensor.dtype == np.float32
+
+
+def test_registry_loads_keras_model_without_retraining(monkeypatch, tmp_path):
+    config_dir = tmp_path / "config"
+    model_path = tmp_path / "models" / "rafdb" / "model.keras"
+    config_dir.mkdir()
+    model_path.parent.mkdir(parents=True)
+    model_path.write_bytes(b"fixture")
+
+    model_config = {
+        "model_input_shape": [224, 224, 3],
+        "num_classes": 7,
+        "source_color_space": "grayscale",
+        "preprocessing": {"input_dtype": "float32"},
+    }
+    class_names = ["angry", "disgust", "fear", "happy", "sad", "surprise", "neutral"]
+    class_config = {
+        "class_names": class_names,
+        "class_to_index": {name: index for index, name in enumerate(class_names)},
+        "index_to_class": {str(index): name for index, name in enumerate(class_names)},
+    }
+    registry_config = {
+        "default_model_key": "rafdb",
+        "models": [{
+            "key": "rafdb",
+            "enabled": True,
+            "model_path": "models/rafdb/model.keras",
+            "config_path": "config/model.json",
+            "class_names_path": "config/classes.json",
+        }],
+    }
+    (config_dir / "model_registry.json").write_text(json.dumps(registry_config), encoding="utf-8")
+    (config_dir / "model.json").write_text(json.dumps(model_config), encoding="utf-8")
+    (config_dir / "classes.json").write_text(json.dumps(class_config), encoding="utf-8")
+
+    fake_model = SimpleNamespace(
+        input_shape=(None, 224, 224, 3),
+        output_shape=(None, 7),
+    )
+    load_calls = []
+
+    def load_model(path, compile):
+        load_calls.append((Path(path), compile))
+        return fake_model
+
+    tensorflow = ModuleType("tensorflow")
+    tensorflow.keras = SimpleNamespace(
+        models=SimpleNamespace(load_model=load_model),
+    )
+    monkeypatch.setitem(sys.modules, "tensorflow", tensorflow)
+    monkeypatch.setattr("main.ROOT", tmp_path)
+    monkeypatch.setattr("main.CONFIG_DIR", config_dir)
+
+    model, loaded_config, loaded_names = ModelRegistry().get("rafdb")
+
+    assert model is fake_model
+    assert loaded_config == model_config
+    assert loaded_names == class_names
+    assert load_calls == [(model_path, False)]
 
 
 def test_yunet_detector_and_onnx_wrapper_map_opencv_outputs(monkeypatch, tmp_path):

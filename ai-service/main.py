@@ -30,6 +30,13 @@ def read_json(path: Path) -> dict[str, Any]:
         return json.load(file)
 
 
+def face_crop_config(model_config: dict[str, Any]) -> dict[str, Any]:
+    config = model_config.get("inference_face_crop") or model_config.get("face_detection")
+    if not isinstance(config, dict):
+        raise ValueError("Model config must define face-detection and crop settings.")
+    return config
+
+
 class OnnxEmotionModel:
     """Thread-safe wrapper around an OpenCV DNN ONNX network."""
 
@@ -84,6 +91,34 @@ class YuNetFaceDetector:
 
     def close(self) -> None:
         pass
+
+
+class MediaPipeVideoFaceDetector:
+    """MediaPipe Tasks adapter using VIDEO mode for successive frames."""
+
+    def __init__(self, model_path: Path, score_threshold: float) -> None:
+        import mediapipe as mp
+        from mediapipe.tasks.python import vision
+        from mediapipe.tasks.python.core.base_options import BaseOptions
+
+        options = vision.FaceDetectorOptions(
+            base_options=BaseOptions(model_asset_path=str(model_path)),
+            running_mode=vision.RunningMode.VIDEO,
+            min_detection_confidence=score_threshold,
+        )
+        self._mp = mp
+        self._detector = vision.FaceDetector.create_from_options(options)
+
+    def detect_for_video(self, frame_bgr: np.ndarray, timestamp_ms: int) -> Any:
+        frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+        image = self._mp.Image(
+            image_format=self._mp.ImageFormat.SRGB,
+            data=frame_rgb,
+        )
+        return self._detector.detect_for_video(image, timestamp_ms)
+
+    def close(self) -> None:
+        self._detector.close()
 
 
 class ModelRegistry:
@@ -141,20 +176,41 @@ class ModelRegistry:
                 raise ValueError("Class order in class_names.json is inconsistent.")
             if any(index_to_class.get(str(index)) != name for index, name in enumerate(class_names)):
                 raise ValueError("Reverse class order in class_names.json is inconsistent.")
-            if model_config["source_color_space"] != "grayscale":
+            preprocessing = model_config["preprocessing"]
+            source_color_space = model_config.get(
+                "source_color_space",
+                "grayscale" if preprocessing.get("inference_grayscale") else None,
+            )
+            if source_color_space != "grayscale":
                 raise ValueError("This inference pipeline requires grayscale source faces.")
-            if model_config["preprocessing"]["input_dtype"] != "float32":
+            if preprocessing["input_dtype"] != "float32":
                 raise ValueError("This inference pipeline requires float32 model inputs.")
 
-            net = cv2.dnn.readNetFromONNX(str(paths["model"]))
             expected_shape = tuple(model_config["model_input_shape"])
-            sample_input = np.zeros((1, *expected_shape), dtype=np.float32)
-            net.setInput(sample_input)
-            sample_output = net.forward()
-            if int(sample_output.shape[-1]) != len(class_names):
-                raise ValueError("Model output count does not match the configured class list.")
+            model_format = paths["model"].suffix.lower()
+            if model_format == ".onnx":
+                net = cv2.dnn.readNetFromONNX(str(paths["model"]))
+                sample_input = np.zeros((1, *expected_shape), dtype=np.float32)
+                net.setInput(sample_input)
+                sample_output = net.forward()
+                if int(sample_output.shape[-1]) != len(class_names):
+                    raise ValueError("Model output count does not match the configured class list.")
+                model = OnnxEmotionModel(net)
+            elif model_format == ".keras":
+                import tensorflow as tf
 
-            loaded = (OnnxEmotionModel(net), model_config, class_names)
+                model = tf.keras.models.load_model(paths["model"], compile=False)
+                actual_shape = tuple(model.input_shape[1:])
+                if actual_shape != expected_shape:
+                    raise ValueError(
+                        f"Model input shape {actual_shape} does not match configured {expected_shape}."
+                    )
+                if int(model.output_shape[-1]) != len(class_names):
+                    raise ValueError("Model output count does not match the configured class list.")
+            else:
+                raise ValueError(f"Unsupported model file format: {model_format}")
+
+            loaded = (model, model_config, class_names)
             self._models[model_key] = loaded
             return loaded
 
@@ -181,7 +237,8 @@ class InferenceEngine:
 
     def initialize(self) -> None:
         _, model_config, _ = self.registry.get(self.registry.registry["default_model_key"])
-        detector_filename = model_config["inference_face_crop"].get(
+        detector_config = face_crop_config(model_config)
+        detector_filename = detector_config.get(
             "detector_model_filename",
             "face_detection_yunet_2023mar.onnx",
         )
@@ -199,7 +256,7 @@ class InferenceEngine:
         }
 
     def _create_detector(self, model_config: dict[str, Any]) -> Any:
-        detector_config = model_config["inference_face_crop"]
+        detector_config = face_crop_config(model_config)
         detector_filename = detector_config.get(
             "detector_model_filename",
             "face_detection_yunet_2023mar.onnx",
@@ -207,6 +264,13 @@ class InferenceEngine:
         detector_path = MODEL_DIR / "face_detector" / detector_filename
         if not detector_path.is_file():
             raise FileNotFoundError(f"Face detector model is missing: {detector_path}")
+
+        detector_name = str(detector_config.get("detector", "")).lower()
+        if detector_path.suffix.lower() == ".tflite" or "mediapipe" in detector_name:
+            return MediaPipeVideoFaceDetector(
+                detector_path,
+                score_threshold=float(detector_config["minimum_detection_confidence"]),
+            )
 
         return YuNetFaceDetector(
             detector_path,
@@ -239,7 +303,7 @@ class InferenceEngine:
 
     @staticmethod
     def _preprocess(frame_bgr: np.ndarray, bbox: dict[str, int], model_config: dict[str, Any]) -> np.ndarray:
-        crop_config = model_config["inference_face_crop"]
+        crop_config = face_crop_config(model_config)
         padding_ratio = float(crop_config["crop_padding_ratio"])
         height, width = frame_bgr.shape[:2]
         pad_x = round(bbox["width"] * padding_ratio)
@@ -253,25 +317,32 @@ class InferenceEngine:
         if face.size == 0:
             raise ValueError("Detected face produced an empty crop.")
 
-        source_size = tuple(crop_config["resize_crop_to_source_size"])
         preprocessing = model_config["preprocessing"]
-        downsample_interpolation = {
-            "OpenCV INTER_AREA": cv2.INTER_AREA,
-        }.get(crop_config["downsample_interpolation"])
-        if downsample_interpolation is None:
-            raise ValueError("Unsupported configured downsample interpolation.")
-        if not preprocessing["grayscale_to_rgb"]:
+        source_size = crop_config.get("resize_crop_to_source_size")
+        gray = cv2.cvtColor(face, cv2.COLOR_BGR2GRAY)
+        if source_size is not None:
+            downsample_interpolation = {
+                "OpenCV INTER_AREA": cv2.INTER_AREA,
+            }.get(crop_config.get("downsample_interpolation"))
+            if downsample_interpolation is None:
+                raise ValueError("Unsupported configured downsample interpolation.")
+            gray = cv2.resize(gray, tuple(source_size), interpolation=downsample_interpolation)
+
+        grayscale_to_rgb = preprocessing.get(
+            "grayscale_to_rgb",
+            preprocessing.get("inference_grayscale", False),
+        )
+        if not grayscale_to_rgb:
             raise ValueError("The configured model pipeline requires grayscale-to-RGB conversion.")
         if preprocessing["channel_order_before_mean_subtraction"] != "BGR":
             raise ValueError("The configured model pipeline requires BGR mean subtraction.")
         resize_interpolation = {
             "bilinear": cv2.INTER_LINEAR,
+            "OpenCV INTER_LINEAR": cv2.INTER_LINEAR,
         }.get(preprocessing["resize_method"])
         if resize_interpolation is None:
             raise ValueError("Unsupported configured model resize method.")
 
-        gray = cv2.cvtColor(face, cv2.COLOR_BGR2GRAY)
-        gray = cv2.resize(gray, source_size, interpolation=downsample_interpolation)
         rgb = cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)
         target_size = tuple(preprocessing["resize_size"])
         rgb = cv2.resize(rgb, target_size, interpolation=resize_interpolation)
