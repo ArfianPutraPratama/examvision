@@ -1,8 +1,5 @@
 numpy>=1.26,<3
 opencv-contrib-python>=4.10,<6
-tensorflow==2.21.0
-keras==3.13.2
-mediapipe==1.2.3
 fastapi>=0.115,<1
 starlette>=0.46,<1
 uvicorn[standard]>=0.30,<1

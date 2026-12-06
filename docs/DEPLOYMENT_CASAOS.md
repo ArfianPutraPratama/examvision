@@ -13,8 +13,7 @@ Deployment ini hanya menyiapkan image; workflow **tidak** mengubah server atau m
   /DATA/AppData/examvision/models/
   ├── fer2013/best_vggface_fer2013_notta.onnx
   ├── face_detector/face_detection_yunet_2023mar.onnx
-  ├── face_detector/blaze_face_short_range.tflite
-  └── rafdb/best_vggface_balanced_rafdb.keras
+  └── rafdb/best_vggface_balanced_rafdb.onnx
   ```
 
   The BlazeFace file is shared with the local AI service; do not keep a second copy in the repository. The RAF-DB weight is intentionally excluded from Git and image builds, so copy it to the server's model volume before selecting RAF-DB in the teacher dashboard.
